@@ -34,7 +34,7 @@ let isHealthDataAvailable: (() => boolean) | null = null;
 let isHealthDataAvailableAsync: (() => Promise<boolean>) | null = null;
 let authorizationStatusFor: ((type: string) => number) | null = null;
 let getRequestStatusForAuthorization: ((data: { toRead: string[]; toWrite: string[] }) => Promise<number>) | null = null;
-let queryStatisticsForQuantity: ((identifier: string, statistics: string[], options?: { from?: Date; to?: Date; unit?: string }) => Promise<{ sumQuantity?: { quantity: number }; averageQuantity?: { quantity: number } }>) | null = null;
+let queryStatisticsForQuantity: ((identifier: string, statistics: string[], options?: { filter?: { date?: { startDate?: Date; endDate?: Date } }; unit?: string }) => Promise<{ sumQuantity?: { quantity: number }; averageQuantity?: { quantity: number } }>) | null = null;
 let saveQuantitySample: ((identifier: string, unit: string, value: number, start: Date, end: Date) => Promise<unknown>) | null = null;
 let AuthorizationRequestStatusEnum: Record<string, number> = { unknown: 0, shouldRequest: 1, unnecessary: 2 };
 let AuthorizationStatusEnum: Record<string, number> = { notDetermined: 0, sharingDenied: 1, sharingAuthorized: 2 };
@@ -333,7 +333,7 @@ export const getHealthKitAuthorizationStatus = async (): Promise<'NotDetermined'
     const result = await queryStatisticsForQuantity(
       HK_STEP_COUNT,
       ['cumulativeSum'],
-      { from: startOfDay, to: now, unit: 'count' }
+      { filter: { date: { startDate: startOfDay, endDate: now } }, unit: 'count' }
     );
     // Query succeeded (even returning 0 steps means read access is granted)
     console.log(`[HealthKit] authorizationStatus: test query succeeded → SharingAuthorized (steps=${result?.sumQuantity?.quantity ?? 0})`);
@@ -601,7 +601,7 @@ const queryStepCount = async (startDate: Date, endDate: Date): Promise<number> =
     const result = await queryStatisticsForQuantity(
       HK_STEP_COUNT,
       ['cumulativeSum'],
-      { from: startDate, to: endDate, unit: 'count' }
+      { filter: { date: { startDate: startDate, endDate: endDate } }, unit: 'count' }
     );
     return Math.round(result?.sumQuantity?.quantity ?? 0);
   } catch (e) {
@@ -616,7 +616,7 @@ const queryDistance = async (startDate: Date, endDate: Date): Promise<number> =>
     const result = await queryStatisticsForQuantity(
       HK_DISTANCE_WALKING_RUNNING,
       ['cumulativeSum'],
-      { from: startDate, to: endDate, unit: 'm' }
+      { filter: { date: { startDate: startDate, endDate: endDate } }, unit: 'm' }
     );
     // Convert meters to km
     return (result?.sumQuantity?.quantity ?? 0) / 1000;
@@ -632,7 +632,7 @@ const queryCalories = async (startDate: Date, endDate: Date): Promise<number> =>
     const result = await queryStatisticsForQuantity(
       HK_ACTIVE_ENERGY_BURNED,
       ['cumulativeSum'],
-      { from: startDate, to: endDate, unit: 'kcal' }
+      { filter: { date: { startDate: startDate, endDate: endDate } }, unit: 'kcal' }
     );
     return Math.round(result?.sumQuantity?.quantity ?? 0);
   } catch (e) {
