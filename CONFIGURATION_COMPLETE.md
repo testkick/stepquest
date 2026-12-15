@@ -9,7 +9,7 @@
 
 ### **1. Google Maps API Key Integration**
 
-Your Google Maps API key `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo` has been successfully integrated into all build profiles.
+Your Google Maps API key `<redacted-old-key>` has been successfully integrated into all build profiles.
 
 #### **Updated Files**
 
@@ -18,17 +18,17 @@ All three build profiles now include the Google Maps API key:
 
 - **Development Profile** (Line 13):
   ```json
-  "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+  "GOOGLE_MAPS_API_KEY": "<redacted-old-key>"
   ```
 
 - **Preview Profile** (Line 21):
   ```json
-  "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+  "GOOGLE_MAPS_API_KEY": "<redacted-old-key>"
   ```
 
 - **Production Profile** (Line 32):
   ```json
-  "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+  "GOOGLE_MAPS_API_KEY": "<redacted-old-key>"
   ```
 
 ##### **app.json** ✅ (Already Correctly Configured)
@@ -69,17 +69,17 @@ All Newell AI environment variables are properly configured in all profiles:
 ### **Development Profile**
 - ✅ `EXPO_PUBLIC_NEWELL_API_URL` → `https://newell.fastshot.ai`
 - ✅ `EXPO_PUBLIC_PROJECT_ID` → `6f21e3fb-3030-44a5-b579-59ee87110735`
-- ✅ `GOOGLE_MAPS_API_KEY` → `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+- ✅ `GOOGLE_MAPS_API_KEY` → `<redacted-old-key>`
 
 ### **Preview Profile**
 - ✅ `EXPO_PUBLIC_NEWELL_API_URL` → `https://newell.fastshot.ai`
 - ✅ `EXPO_PUBLIC_PROJECT_ID` → `6f21e3fb-3030-44a5-b579-59ee87110735`
-- ✅ `GOOGLE_MAPS_API_KEY` → `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+- ✅ `GOOGLE_MAPS_API_KEY` → `<redacted-old-key>`
 
 ### **Production Profile**
 - ✅ `EXPO_PUBLIC_NEWELL_API_URL` → `https://newell.fastspot.ai`
 - ✅ `EXPO_PUBLIC_PROJECT_ID` → `6f21e3fb-3030-44a5-b579-59ee87110735`
-- ✅ `GOOGLE_MAPS_API_KEY` → `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+- ✅ `GOOGLE_MAPS_API_KEY` → `<redacted-old-key>`
 
 ---
 
@@ -159,7 +159,7 @@ eas submission:view
 1. **Restrict Google Maps API Key in Google Cloud Console**:
    - Go to [Google Cloud Console](https://console.cloud.google.com/)
    - Navigate to APIs & Services > Credentials
-   - Edit your API key: `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+   - Edit your API key: `<redacted-old-key>`
 
 2. **Add Application Restrictions**:
    - **iOS**: Add bundle identifier `com.glougheed.stepquest`
@@ -186,7 +186,7 @@ For maximum security, consider using EAS Secrets instead of hardcoding the key:
 ```bash
 # Create secret
 eas secret:create --scope project --name GOOGLE_MAPS_API_KEY \
-  --value "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo" --type string
+  --value "<redacted-old-key>" --type string
 
 # Then reference in eas.json:
 "GOOGLE_MAPS_API_KEY": "$GOOGLE_MAPS_API_KEY"
@@ -240,7 +240,7 @@ After deploying to TestFlight, verify these features:
 - **Expo Project ID**: `6c1e45db-087a-419f-9928-947944585348`
 
 ### **API Keys & Endpoints**
-- **Google Maps API Key**: `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+- **Google Maps API Key**: `<redacted-old-key>`
 - **Newell AI URL**: `https://newell.fastshot.ai`
 - **Newell Project ID**: `6f21e3fb-3030-44a5-b579-59ee87110735`
 

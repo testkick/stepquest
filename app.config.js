@@ -13,7 +13,7 @@ module.exports = ({ config }) => {
   const googleMapsApiKey =
     process.env.GOOGLE_MAPS_API_KEY ||
     process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ||
-    'AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo'; // Hardcoded fallback for development
+    'AIzaSyDCwz7yEy5LAlWK9eueAGTPzIGrDBqRpxQ'; // Hardcoded fallback for development
 
   // Safely extract EAS project ID with fallback
   const easProjectId = config.extra?.eas?.projectId || '43cee8ce-b70e-437d-9deb-c8f12bdae251';

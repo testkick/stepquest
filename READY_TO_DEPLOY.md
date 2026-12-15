@@ -105,7 +105,7 @@ After TestFlight deployment, these features will be **fully functional**:
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/)
 2. Navigate to: **APIs & Services > Credentials**
-3. Click on your API key: `AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo`
+3. Click on your API key: `<redacted-old-key>`
 4. Add **Application Restrictions**:
    - **iOS apps**: Add bundle ID `com.glougheed.stepquest`
    - **Android apps**: Add package `com.glougheed.fastshotapp`

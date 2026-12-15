@@ -36,7 +36,7 @@ public class AppDelegate: ExpoAppDelegate {
 
 // @generated begin react-native-maps-init - expo prebuild (DO NOT MODIFY) sync-af8be8d6b35f6b1c461db74b0e8ae45f5d027b18
 #if canImport(GoogleMaps)
-GMSServices.provideAPIKey("AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo")
+GMSServices.provideAPIKey("AIzaSyDCwz7yEy5LAlWK9eueAGTPzIGrDBqRpxQ")
 #endif
 // @generated end react-native-maps-init
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
