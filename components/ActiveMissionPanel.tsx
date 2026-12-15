@@ -22,6 +22,10 @@ interface ActiveMissionPanelProps {
   onCancel: () => void;
   onComplete: () => void;
   isVisible: boolean;
+  /** Callback to focus the map camera on the objective destination */
+  onFocusObjective?: () => void;
+  /** Distance to objective in meters (for the tactical readout) */
+  distanceToObjective?: number;
 }
 
 export const ActiveMissionPanel: React.FC<ActiveMissionPanelProps> = ({
@@ -29,6 +33,8 @@ export const ActiveMissionPanel: React.FC<ActiveMissionPanelProps> = ({
   onCancel,
   onComplete,
   isVisible,
+  onFocusObjective,
+  distanceToObjective,
 }) => {
   const insets = useSafeAreaInsets();
   const translateY = useSharedValue(200);
@@ -113,6 +119,33 @@ export const ActiveMissionPanel: React.FC<ActiveMissionPanelProps> = ({
         <Text style={styles.description} numberOfLines={2}>
           {mission.description}
         </Text>
+
+        {/* Tactical Intel Bar: Distance + Focus Objective */}
+        {(distanceToObjective !== undefined || onFocusObjective) ? (
+          <View style={styles.tacticalBar}>
+            {distanceToObjective !== undefined ? (
+              <View style={styles.tacticalDistanceChip}>
+                <Ionicons name="navigate" size={12} color={Colors.gold} />
+                <Text style={styles.tacticalDistanceLabel}>OBJ</Text>
+                <Text style={styles.tacticalDistanceValue}>
+                  {distanceToObjective < 1000
+                    ? `${Math.round(distanceToObjective)}m`
+                    : `${(distanceToObjective / 1000).toFixed(1)}km`}
+                </Text>
+              </View>
+            ) : null}
+            {onFocusObjective ? (
+              <TouchableOpacity
+                style={styles.focusObjectiveButton}
+                onPress={onFocusObjective}
+                activeOpacity={0.7}
+              >
+                <Ionicons name="scan" size={14} color={Colors.gold} />
+                <Text style={styles.focusObjectiveText}>Focus Objective</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        ) : null}
 
         {/* Progress Section */}
         <View style={styles.progressSection}>
@@ -314,9 +347,9 @@ export const MissionCompletePanel: React.FC<MissionCompletePanelProps> = ({
           <Text style={styles.dismissButtonText}>
             {isGenerating ? 'Please wait...' : 'Continue Exploring'}
           </Text>
-          {!isGenerating && (
+          {!isGenerating ? (
             <Ionicons name="arrow-forward" size={20} color={Colors.white} />
-          )}
+          ) : null}
         </TouchableOpacity>
       </Animated.View>
     </View>
@@ -446,6 +479,54 @@ const styles = StyleSheet.create({
     fontSize: FontSizes.sm,
     color: Colors.text,
     fontWeight: '500',
+  },
+  // Tactical Intel Bar
+  tacticalBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+    gap: Spacing.sm,
+  },
+  tacticalDistanceChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(38, 50, 56, 0.08)',
+    paddingHorizontal: Spacing.sm + 2,
+    paddingVertical: Spacing.xs + 1,
+    borderRadius: BorderRadius.md,
+    gap: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 168, 78, 0.25)',
+  },
+  tacticalDistanceLabel: {
+    fontSize: 8,
+    fontWeight: '800',
+    color: Colors.gold,
+    letterSpacing: 1,
+  },
+  tacticalDistanceValue: {
+    fontSize: FontSizes.sm,
+    fontWeight: '700',
+    color: Colors.text,
+  },
+  focusObjectiveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(38, 50, 56, 0.88)',
+    paddingHorizontal: Spacing.sm + 4,
+    paddingVertical: Spacing.xs + 2,
+    borderRadius: BorderRadius.md,
+    gap: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(200, 168, 78, 0.5)',
+  },
+  focusObjectiveText: {
+    fontSize: FontSizes.xs,
+    fontWeight: '700',
+    color: Colors.gold,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
   },
   // Completion panel styles
   completionOverlay: {

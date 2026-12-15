@@ -2,7 +2,28 @@
  * Mission types for Stepquest
  */
 
+/**
+ * Location context for mission generation and geocoding
+ */
+export interface LocationContext {
+  latitude: number;
+  longitude: number;
+}
+
 export type MissionVibe = 'chill' | 'discovery' | 'workout';
+
+/**
+ * Environment types for location-aware mission generation
+ */
+export type EnvironmentType =
+  | 'coastal'
+  | 'urban'
+  | 'suburban'
+  | 'historic'
+  | 'park'
+  | 'industrial'
+  | 'mixed'
+  | 'unknown';
 
 /**
  * GPS coordinate with timestamp for route tracking
@@ -13,6 +34,20 @@ export interface RouteCoordinate {
   timestamp: number; // Unix timestamp in milliseconds
 }
 
+/**
+ * Destination types for POI-based missions
+ */
+export type DestinationType =
+  | 'bakery'
+  | 'cafe'
+  | 'park'
+  | 'landmark'
+  | 'restaurant'
+  | 'shop'
+  | 'gallery'
+  | 'viewpoint'
+  | 'mystery';
+
 export interface Mission {
   id: string;
   vibe: MissionVibe;
@@ -20,6 +55,29 @@ export interface Mission {
   description: string;
   stepTarget: number;
   generatedAt: Date;
+  /** Target bearing in degrees from north (0-360) for waypoint guidance */
+  targetBearing: number;
+  /** Environment type detected at mission generation */
+  environmentType: EnvironmentType;
+  /** Type of destination for POI snapping and icon display */
+  destinationType: DestinationType;
+  /** AI-generated narrative hook explaining why this destination is special */
+  destinationNarrative: string;
+  /** Optional destination archetype (e.g., "A Secret Garden", "Local Sourdough Sanctuary") */
+  destinationArchetype?: string;
+  /** Real POI data from Google Places (for High-Quality Discovery Engine) */
+  realPOI?: {
+    name: string;
+    address: string;
+    rating: number;
+    userRatingsTotal: number;
+    isOpenNow: boolean;
+    latitude: number;
+    longitude: number;
+    placeId: string;
+  };
+  /** Flag indicating this is a new discovery (never visited before) */
+  isNewDiscovery?: boolean;
 }
 
 export interface ActiveMission extends Mission {
@@ -31,6 +89,24 @@ export interface ActiveMission extends Mission {
   isGeneratingReward?: boolean;
   /** Array of GPS coordinates recorded during the mission */
   routeCoordinates: RouteCoordinate[];
+  /** Projected goal coordinate based on bearing and step target */
+  goalCoordinate: RouteCoordinate;
+  /** Distance in meters from current location to goal */
+  distanceToGoal: number;
+  /** How the mission was completed (steps reached or proximity to goal) */
+  completionType?: 'steps' | 'proximity';
+  /** Street-following path from Google Directions API */
+  streetPath?: RouteCoordinate[];
+  /** POI name if snapped to actual location */
+  poiName?: string;
+  /** POI address if available */
+  poiAddress?: string;
+  /** Flag indicating user has arrived at destination (within 50m arrival radius) */
+  hasArrived?: boolean;
+  /** AI-generated "Local Review" story for Discovery Card */
+  discoveryStory?: string;
+  /** Whether the mission is being saved to the local vault (Double-Vault architecture) */
+  isSavingToVault?: boolean;
 }
 
 export interface CompletedMission {

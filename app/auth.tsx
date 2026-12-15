@@ -1,9 +1,9 @@
 /**
- * Authentication Screen - Urban Explorer Theme
- * Sign in or Sign up to sync progress to the cloud
+ * Authentication Screen — Mechanical Field Journal
+ * Sign in with Apple, or an emailed one-time code (new and returning users).
  */
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -14,198 +14,361 @@ import {
   Platform,
   ScrollView,
   ActivityIndicator,
-  Alert,
+  Animated,
+  Easing,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { Colors, Spacing, BorderRadius, FontSizes, Shadows } from '@/constants/theme';
+import * as Haptics from 'expo-haptics';
+import { Colors, Spacing, BorderRadius, FontSizes } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
+import { setNeedsProfileSetup } from '@/services/silentLedger';
+import * as AppleAuthentication from 'expo-apple-authentication';
 
-type AuthMode = 'signin' | 'signup';
+type AuthStep = 'email' | 'code';
+
+interface FieldError {
+  message: string;
+  suggestion?: string;
+}
+
+// ── Haptic patterns ─────────────────────────────────────────────────────────
+const playClick = () =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+
+const playGearShift = async () => {
+  await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+  setTimeout(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}), 80);
+};
+
+const playErrorChime = () =>
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+
+const playSuccessChime = () =>
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+
+const playTick = () =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+
+// ── Common TLD typos ─────────────────────────────────────────────────────────
+const COMMON_TLD_TYPOS: Record<string, string> = {
+  '.con': '.com',
+  '.cmo': '.com',
+  '.ocm': '.com',
+  '.vom': '.com',
+  '.xom': '.com',
+  '.nte': '.net',
+  '.nett': '.net',
+  '.ogr': '.org',
+  '.orgg': '.org',
+  '.gmai.com': '.gmail.com',
+  '.gmial.com': '.gmail.com',
+  '.gamil.com': '.gmail.com',
+  '.yaho.com': '.yahoo.com',
+  '.yahooo.com': '.yahoo.com',
+};
 
 export default function AuthScreen() {
   const insets = useSafeAreaInsets();
-  const { signIn, signUp } = useAuth();
+  const { sendEmailCode, verifyEmailCode, signInWithApple } = useAuth();
 
-  const [mode, setMode] = useState<AuthMode>('signin');
+  const [step, setStep] = useState<AuthStep>('email');
   const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [isNewUser, setIsNewUser] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  const [fieldError, setFieldError] = useState<FieldError | null>(null);
+  const [resendIn, setResendIn] = useState(0);
 
-  const isSignUp = mode === 'signup';
+  const isCodeStep = step === 'code';
 
-  // Common TLD typos to detect
-  const commonTLDTypos: Record<string, string> = {
-    '.con': '.com',
-    '.cmo': '.com',
-    '.ocm': '.com',
-    '.vom': '.com',
-    '.xom': '.com',
-    '.nte': '.net',
-    '.nett': '.net',
-    '.ogr': '.org',
-    '.orgg': '.org',
-    '.gmai.com': '.gmail.com',
-    '.gmial.com': '.gmail.com',
-    '.gamil.com': '.gmail.com',
-    '.yaho.com': '.yahoo.com',
-    '.yahooo.com': '.yahoo.com',
+  useEffect(() => {
+    if (Platform.OS === 'ios') {
+      AppleAuthentication.isAvailableAsync().then(setAppleAvailable).catch(() => setAppleAvailable(false));
+    }
+  }, []);
+
+  // Resend cooldown
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
+
+  // Gear rotation animation
+  const gearRotation = useRef(new Animated.Value(0)).current;
+  // Error shake animation
+  const errorShake = useRef(new Animated.Value(0)).current;
+  // Mode-switch fade
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+  // Button press scale
+  const buttonScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    // Continuous slow gear spin
+    Animated.loop(
+      Animated.timing(gearRotation, {
+        toValue: 1,
+        duration: 8000,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, [gearRotation]);
+
+  const gearSpin = gearRotation.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  const shakeError = () => {
+    errorShake.setValue(0);
+    Animated.sequence([
+      Animated.timing(errorShake, { toValue: 8, duration: 60, useNativeDriver: true }),
+      Animated.timing(errorShake, { toValue: -8, duration: 60, useNativeDriver: true }),
+      Animated.timing(errorShake, { toValue: 6, duration: 60, useNativeDriver: true }),
+      Animated.timing(errorShake, { toValue: -6, duration: 60, useNativeDriver: true }),
+      Animated.timing(errorShake, { toValue: 0, duration: 60, useNativeDriver: true }),
+    ]).start();
   };
 
-  const validateEmail = (emailValue: string): { isValid: boolean; message?: string; suggestion?: string } => {
-    const trimmed = emailValue.trim().toLowerCase();
+  const pressButton = (onPress: () => void) => {
+    Animated.sequence([
+      Animated.timing(buttonScale, { toValue: 0.95, duration: 80, useNativeDriver: true }),
+      Animated.timing(buttonScale, { toValue: 1, duration: 120, useNativeDriver: true }),
+    ]).start();
+    onPress();
+  };
 
-    if (!trimmed) {
-      return { isValid: false, message: 'Please enter your email address.' };
-    }
+  const showError = (message: string, suggestion?: string) => {
+    setFieldError({ message, suggestion });
+    playErrorChime();
+    shakeError();
+  };
 
-    // Basic format check
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    if (!emailRegex.test(trimmed)) {
-      // Check for common typos
-      for (const [typo, correction] of Object.entries(commonTLDTypos)) {
+  const clearError = () => setFieldError(null);
+
+  // ── Validation ────────────────────────────────────────────────────────────
+  const validateEmail = (
+    val: string
+  ): { isValid: boolean; message?: string; suggestion?: string } => {
+    const trimmed = val.trim().toLowerCase();
+    if (!trimmed)
+      return { isValid: false, message: 'A dispatch address is required to proceed.' };
+
+    const regex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!regex.test(trimmed)) {
+      for (const [typo, fix] of Object.entries(COMMON_TLD_TYPOS)) {
         if (trimmed.endsWith(typo) || trimmed.includes(typo)) {
-          const suggested = trimmed.replace(typo, correction);
+          const suggested = trimmed.replace(typo, fix);
           return {
             isValid: false,
-            message: `Email address "${emailValue.trim()}" is invalid`,
-            suggestion: `Did you mean "${suggested}"?`,
+            message: `"${val.trim()}" does not appear to be a valid dispatch address.`,
+            suggestion: `Did the courier mean "${suggested}"?`,
           };
         }
       }
-      return { isValid: false, message: 'Please enter a valid email address.' };
+      return { isValid: false, message: 'The dispatch address format is unrecognised.' };
     }
-
     return { isValid: true };
   };
 
-  const validateInput = (): boolean => {
-    const emailValidation = validateEmail(email);
-    if (!emailValidation.isValid) {
-      const message = emailValidation.suggestion
-        ? `${emailValidation.message}\n\n${emailValidation.suggestion}`
-        : emailValidation.message || 'Invalid email';
-      Alert.alert('Error', message);
-      return false;
-    }
+  // ── Clerk error mapping ───────────────────────────────────────────────────
+  const getReadableError = (error: { message?: string; code?: string }): string => {
+    const raw = error?.message || error?.code || 'Unknown error';
+    const msg = raw.toLowerCase();
+    const code = (error?.code || '').toLowerCase();
 
-    if (!password) {
-      Alert.alert('Error', 'Please enter your password.');
-      return false;
-    }
+    if (code === 'auth_not_configured')
+      return 'Field Station Offline — sign-in is not configured in this build.';
+    if (code === 'form_code_incorrect' || msg.includes('incorrect'))
+      return 'That cipher does not match. Check the code in your dispatch and try again.';
+    if (code === 'verification_expired' || msg.includes('expired'))
+      return 'That cipher has expired. Request a fresh dispatch below.';
+    if (code === 'too_many_requests' || msg.includes('too many') || msg.includes('rate limit'))
+      return 'Too many attempts — the telegraph lines are congested. Wait a moment before retrying.';
+    if (code === 'form_identifier_exists' || msg.includes('already'))
+      return 'An operative record already exists for this address.';
+    if (code === 'form_param_format_invalid' || msg.includes('invalid email') || msg.includes('is invalid'))
+      return 'The dispatch address format is unrecognised.';
+    if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout'))
+      return 'Dispatch connection lost. Check your field signal and try again.';
 
-    if (password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters.');
-      return false;
-    }
-
-    if (isSignUp && password !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match.');
-      return false;
-    }
-
-    return true;
+    return raw.charAt(0).toUpperCase() + raw.slice(1);
   };
 
-  // Map Supabase error codes/messages to user-friendly messages
-  const getReadableErrorMessage = (error: { message?: string; status?: number; code?: string }): string => {
-    // Handle various error formats from Supabase
-    const errorMessage = error?.message || error?.code || 'Unknown error';
-    const message = errorMessage.toLowerCase();
-
-    // Authentication errors
-    if (message.includes('invalid login credentials') || message.includes('invalid_credentials')) {
-      return 'The email or password you entered is incorrect. Please try again.';
+  // After any successful sign-in
+  const finishAuth = async (newUser: boolean) => {
+    playSuccessChime();
+    if (newUser) {
+      await setNeedsProfileSetup(true);
+      setTimeout(() => router.replace('/data-transparency'), 100);
+    } else {
+      setTimeout(() => router.back(), 100);
     }
-    if (message.includes('email not confirmed')) {
-      return 'Please check your email and confirm your account before signing in.';
-    }
-    if (message.includes('user not found') || message.includes('no user found')) {
-      return 'No account found with this email. Would you like to create one?';
-    }
-    if (message.includes('user already registered') || message.includes('already exists')) {
-      return 'An account with this email already exists. Try signing in instead.';
-    }
-    if (message.includes('password') && message.includes('weak')) {
-      return 'Please choose a stronger password with at least 6 characters.';
-    }
-    if (message.includes('rate limit') || message.includes('too many requests')) {
-      return 'Too many attempts. Please wait a moment before trying again.';
-    }
-    if (message.includes('network') || message.includes('fetch')) {
-      return 'Connection error. Please check your internet and try again.';
-    }
-    if (message.includes('invalid email') || message.includes('email invalid')) {
-      return 'Please enter a valid email address.';
-    }
-
-    // Return original message if no match (but capitalize first letter)
-    return errorMessage.charAt(0).toUpperCase() + errorMessage.slice(1);
   };
 
-  const handleAuth = async () => {
-    if (!validateInput()) return;
+  const fadeSwap = () => {
+    Animated.sequence([
+      Animated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+      Animated.timing(fadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+    ]).start();
+  };
 
+  // ── Step 1: send the code ─────────────────────────────────────────────────
+  const handleSendCode = async () => {
+    clearError();
+    const emailResult = validateEmail(email);
+    if (!emailResult.isValid) {
+      showError(emailResult.message!, emailResult.suggestion);
+      return;
+    }
+    playClick();
     setIsLoading(true);
-
     try {
-      const { error } = isSignUp
-        ? await signUp(email.trim(), password)
-        : await signIn(email.trim(), password);
-
-      if (error) {
-        const readableMessage = getReadableErrorMessage(error);
-        Alert.alert('Error', readableMessage);
-      } else {
-        if (isSignUp) {
-          Alert.alert(
-            'Success!',
-            'Your account has been created. Your local progress has been synced to the cloud.',
-            [{ text: 'OK', onPress: () => router.back() }]
-          );
-        } else {
-          router.back();
-        }
+      const result = await sendEmailCode(email.trim());
+      if (result.error) {
+        showError(getReadableError(result.error));
+        return;
       }
+      setIsNewUser(!!result.isNewUser);
+      setCode('');
+      setResendIn(30);
+      playGearShift();
+      fadeSwap();
+      setStep('code');
     } catch {
-      Alert.alert('Error', 'An unexpected error occurred. Please try again.');
+      showError('An unexpected field incident occurred. Please try again.');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const toggleMode = () => {
-    setMode(isSignUp ? 'signin' : 'signup');
-    setConfirmPassword('');
+  // ── Step 2: verify the code ───────────────────────────────────────────────
+  const handleVerifyCode = async () => {
+    clearError();
+    const trimmed = code.trim();
+    if (!/^\d{6}$/.test(trimmed)) {
+      showError('Enter the 6-digit cipher from your dispatch.');
+      return;
+    }
+    playClick();
+    setIsLoading(true);
+    try {
+      const result = await verifyEmailCode(trimmed);
+      if (result.error) {
+        showError(getReadableError(result.error));
+        return;
+      }
+      await finishAuth(result.isNewUser ?? isNewUser);
+    } catch {
+      showError('An unexpected field incident occurred. Please try again.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
-      <StatusBar style="dark" />
+  const handleResend = async () => {
+    if (resendIn > 0 || isLoading) return;
+    playTick();
+    clearError();
+    setIsLoading(true);
+    try {
+      const result = await sendEmailCode(email.trim());
+      if (result.error) showError(getReadableError(result.error));
+      else setResendIn(30);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-      {/* Header */}
-      <View style={styles.header}>
+  const handleChangeEmail = () => {
+    playGearShift();
+    clearError();
+    fadeSwap();
+    setCode('');
+    setStep('email');
+  };
+
+  // ── Sign in with Apple ────────────────────────────────────────────────────
+  const handleApple = async () => {
+    clearError();
+    setIsLoading(true);
+    try {
+      const result = await signInWithApple();
+      if (result.cancelled) return;
+      if (result.error) {
+        showError(getReadableError(result.error));
+        return;
+      }
+      await finishAuth(!!result.isNewUser);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSubmit = isCodeStep ? handleVerifyCode : handleSendCode;
+
+  const handleBackPress = () => {
+    playClick();
+    router.back();
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────────
+  return (
+    <View style={styles.root}>
+      <StatusBar style="light" />
+
+      {/* Deep parchment background */}
+      <LinearGradient
+        colors={['#0E0C07', '#1C1409', '#0E0C07']}
+        style={StyleSheet.absoluteFill}
+      />
+      {/* Subtle warm vignette overlay */}
+      <LinearGradient
+        colors={['rgba(200,168,78,0.06)', 'transparent', 'rgba(200,168,78,0.06)']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+      />
+
+      {/* ── Header ── */}
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.back()}
-          activeOpacity={0.7}
+          onPress={handleBackPress}
+          activeOpacity={0.8}
         >
-          <Ionicons name="arrow-back" size={24} color={Colors.text} />
+          <LinearGradient
+            colors={['#2A2010', '#3A2E18']}
+            style={styles.backButtonGradient}
+          >
+            <Ionicons name="arrow-back" size={20} color={Colors.gold} />
+          </LinearGradient>
         </TouchableOpacity>
-        <View style={styles.headerContent}>
-          <Ionicons name="cloud" size={28} color={Colors.primary} />
-          <Text style={styles.headerTitle}>Cloud Sync</Text>
+
+        <View style={styles.headerCenter}>
+          <Animated.View style={{ transform: [{ rotate: gearSpin }] }}>
+            <Ionicons name="settings" size={18} color={Colors.goldDark} />
+          </Animated.View>
+          <Text style={styles.headerTitle}>Field Journal Archives</Text>
+          <Animated.View style={{ transform: [{ rotate: gearSpin }] }}>
+            <Ionicons name="settings" size={18} color={Colors.goldDark} />
+          </Animated.View>
         </View>
+
         <View style={styles.headerSpacer} />
       </View>
 
+      {/* ── Scrollable form ── */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardView}
+        style={{ flex: 1 }}
       >
         <ScrollView
           contentContainerStyle={[
@@ -215,144 +378,197 @@ export default function AuthScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* Hero Section */}
+          {/* ── Hero seal ── */}
           <View style={styles.heroSection}>
-            <View style={styles.iconContainer}>
-              <Ionicons
-                name={isSignUp ? 'person-add' : 'compass'}
-                size={48}
-                color={Colors.accent}
+            <LinearGradient
+              colors={['#2A1E10', '#3D2C18', '#2A1E10']}
+              style={styles.sealRing}
+            >
+              <View style={styles.sealInner}>
+                <Ionicons
+                  name={isCodeStep ? 'mail-open' : 'compass'}
+                  size={44}
+                  color={Colors.gold}
+                />
+              </View>
+            </LinearGradient>
+
+            <Animated.View style={{ opacity: fadeAnim }}>
+              <Text style={styles.heroTitle}>
+                {isCodeStep ? 'Check Your Dispatch' : 'Access the Archives'}
+              </Text>
+              <Text style={styles.heroSubtitle}>
+                {isCodeStep
+                  ? `A 6-digit cipher was telegraphed to ${email.trim()}`
+                  : 'New or returning, enter your dispatch address and we will telegraph a one-time cipher'}
+              </Text>
+            </Animated.View>
+          </View>
+
+          {/* ── Ornamental divider ── */}
+          <View style={styles.ornamentRow}>
+            <View style={styles.ornamentLine} />
+            <Text style={styles.ornamentGlyph}>⚙</Text>
+            <View style={styles.ornamentLine} />
+          </View>
+
+          {/* ── Error dispatch ── */}
+          {fieldError && (
+            <Animated.View
+              style={[
+                styles.errorDispatch,
+                { transform: [{ translateX: errorShake }] },
+              ]}
+            >
+              <LinearGradient
+                colors={['#3A0A0A', '#2A0808', '#3A0A0A']}
+                style={styles.errorGradient}
+              ><View style={styles.errorHeader}><Ionicons name="warning" size={16} color="#E87070" /><Text style={styles.errorTitle}>FIELD DISPATCH — TRANSMISSION FAILED</Text></View><Text style={styles.errorText}>{fieldError.message}</Text>{fieldError.suggestion ? (
+                  <Text style={styles.errorSuggestion}>{fieldError.suggestion}</Text>
+                ) : null}</LinearGradient>
+            </Animated.View>
+          )}
+
+          {/* ── Form parchment ── */}
+          <View style={styles.formOuter}>
+            {/* Corner ornaments */}
+            <View style={[styles.corner, styles.cornerTL]} />
+            <View style={[styles.corner, styles.cornerTR]} />
+            <View style={[styles.corner, styles.cornerBL]} />
+            <View style={[styles.corner, styles.cornerBR]} />
+
+            <LinearGradient
+              colors={['#F5EDDA', '#EDE0C4', '#E5D5AE']}
+              style={styles.formGradient}
+            >{/* ── Email field ── */}
+              {!isCodeStep ? (
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>⚙ DISPATCH ADDRESS</Text>
+                  <View style={styles.fieldWrapper}>
+                    <Ionicons name="mail" size={18} color={Colors.goldDark} style={styles.fieldIcon} />
+                    <TextInput
+                      style={styles.fieldInput}
+                      placeholder="operative@expedition.co"
+                      placeholderTextColor="rgba(90,60,20,0.35)"
+                      keyboardType="email-address"
+                      textContentType="emailAddress"
+                      autoComplete="email"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      value={email}
+                      onChangeText={(v) => { clearError(); setEmail(v); }}
+                      onFocus={playTick}
+                      onSubmitEditing={handleSendCode}
+                      returnKeyType="send"
+                      editable={!isLoading}
+                    />
+                  </View>
+                </View>
+              ) : (
+                <Animated.View style={[styles.fieldGroup, { opacity: fadeAnim }]}>
+                  <Text style={styles.fieldLabel}>⚙ ONE-TIME CIPHER</Text>
+                  <View style={styles.fieldWrapper}>
+                    <Ionicons name="keypad" size={18} color={Colors.goldDark} style={styles.fieldIcon} />
+                    <TextInput
+                      style={[styles.fieldInput, { letterSpacing: 6 }]}
+                      placeholder="000000"
+                      placeholderTextColor="rgba(90,60,20,0.35)"
+                      keyboardType="number-pad"
+                      textContentType="oneTimeCode"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={code}
+                      onChangeText={(v) => { clearError(); setCode(v.replace(/\D/g, '')); }}
+                      onFocus={playTick}
+                      editable={!isLoading}
+                      autoFocus
+                    />
+                  </View>
+                </Animated.View>
+              )}
+
+              {/* ── Submit button ── */}
+              <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
+                <TouchableOpacity
+                  onPress={() => pressButton(handleSubmit)}
+                  activeOpacity={0.85}
+                  disabled={isLoading}
+                >
+                  <LinearGradient
+                    colors={
+                      isLoading
+                        ? ['#7A6030', '#9A7E48', '#7A6030']
+                        : ['#A68A3E', '#C8A84E', '#A68A3E']
+                    }
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.submitButton}
+                  ><View style={styles.buttonHighlight} />{isLoading ? (
+                      <ActivityIndicator color="#1C1409" />
+                    ) : (
+                      <View style={styles.buttonInner}><Ionicons
+                          name={isCodeStep ? 'key' : 'send'}
+                          size={20}
+                          color="#1C1409"
+                        /><Text style={styles.submitText}>{isCodeStep ? 'Unlock the Archives' : 'Send One-Time Cipher'}</Text><Ionicons name="chevron-forward" size={16} color="rgba(28,20,9,0.5)" /></View>
+                    )}</LinearGradient>
+                </TouchableOpacity>
+              </Animated.View>
+            </LinearGradient>
+          </View>
+
+          {/* ── Code step: resend / change address ── */}
+          {isCodeStep ? (
+            <View style={styles.toggleRow}>
+              <TouchableOpacity onPress={handleResend} disabled={resendIn > 0 || isLoading} activeOpacity={0.7}>
+                <Text style={styles.togglePrompt}>
+                  {resendIn > 0 ? `Resend cipher in ${resendIn}s` : 'Resend cipher'}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.toggleLinkWrapper} onPress={handleChangeEmail} disabled={isLoading} activeOpacity={0.7}>
+                <Text style={styles.toggleLink}>Use a different address</Text>
+                <Ionicons name="chevron-forward" size={14} color={Colors.gold} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {/* ── Sign in with Apple ── */}
+          {!isCodeStep && appleAvailable ? (
+            <View style={{ marginTop: Spacing.lg }}>
+              <View style={styles.ornamentRow}>
+                <View style={styles.ornamentLine} />
+                <Text style={styles.ornamentGlyph}>or</Text>
+                <View style={styles.ornamentLine} />
+              </View>
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                cornerRadius={BorderRadius.md}
+                style={{ width: '100%', height: 50, opacity: isLoading ? 0.6 : 1 }}
+                onPress={() => { if (!isLoading) handleApple(); }}
               />
             </View>
-            <Text style={styles.heroTitle}>
-              {isSignUp ? 'Join the Explorers' : 'Welcome Back, Explorer'}
-            </Text>
-            <Text style={styles.heroSubtitle}>
-              {isSignUp
-                ? 'Create an account to save your adventures to the cloud'
-                : 'Sign in to sync your exploration progress'
-              }
-            </Text>
-          </View>
+          ) : null}
 
-          {/* Form Card */}
-          <View style={styles.formCard}>
-            {/* Email Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Email</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="mail-outline" size={20} color={Colors.text} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="explorer@adventure.com"
-                  placeholderTextColor="rgba(38, 50, 56, 0.4)"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  value={email}
-                  onChangeText={setEmail}
-                  editable={!isLoading}
-                />
+          {/* ── Field features ── */}
+          <View style={styles.featuresSection}>
+            <View style={styles.featureItem}>
+              <View style={styles.featureBullet}>
+                <Ionicons name="sync" size={14} color={Colors.gold} />
               </View>
+              <Text style={styles.featureText}>Synchronise field records across all devices</Text>
             </View>
-
-            {/* Password Input */}
-            <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Password</Text>
-              <View style={styles.inputWrapper}>
-                <Ionicons name="lock-closed-outline" size={20} color={Colors.text} style={styles.inputIcon} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Your secret key"
-                  placeholderTextColor="rgba(38, 50, 56, 0.4)"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  value={password}
-                  onChangeText={setPassword}
-                  editable={!isLoading}
-                />
-                <TouchableOpacity
-                  style={styles.passwordToggle}
-                  onPress={() => setShowPassword(!showPassword)}
-                >
-                  <Ionicons
-                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                    size={20}
-                    color={Colors.text}
-                  />
-                </TouchableOpacity>
+            <View style={styles.featureItem}>
+              <View style={styles.featureBullet}>
+                <Ionicons name="shield-checkmark" size={14} color={Colors.gold} />
               </View>
+              <Text style={styles.featureText}>Encrypted field-grade dispatch security</Text>
             </View>
-
-            {/* Confirm Password Input (Sign Up only) */}
-            {isSignUp && (
-              <View style={styles.inputGroup}>
-                <Text style={styles.inputLabel}>Confirm Password</Text>
-                <View style={styles.inputWrapper}>
-                  <Ionicons name="shield-checkmark-outline" size={20} color={Colors.text} style={styles.inputIcon} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Confirm your secret key"
-                    placeholderTextColor="rgba(38, 50, 56, 0.4)"
-                    secureTextEntry={!showPassword}
-                    autoCapitalize="none"
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    editable={!isLoading}
-                  />
-                </View>
+            <View style={styles.featureItem}>
+              <View style={styles.featureBullet}>
+                <Ionicons name="analytics" size={14} color={Colors.gold} />
               </View>
-            )}
-
-            {/* Submit Button */}
-            <TouchableOpacity
-              style={[styles.submitButton, isLoading && styles.submitButtonDisabled]}
-              onPress={handleAuth}
-              activeOpacity={0.8}
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <ActivityIndicator color={Colors.white} />
-              ) : (
-                <>
-                  <Ionicons
-                    name={isSignUp ? 'rocket' : 'log-in'}
-                    size={20}
-                    color={Colors.white}
-                  />
-                  <Text style={styles.submitButtonText}>
-                    {isSignUp ? 'Create Account' : 'Sign In'}
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-
-          {/* Toggle Mode */}
-          <View style={styles.toggleSection}>
-            <Text style={styles.toggleText}>
-              {isSignUp ? 'Already an explorer?' : "New to the adventure?"}
-            </Text>
-            <TouchableOpacity onPress={toggleMode} disabled={isLoading}>
-              <Text style={styles.toggleLink}>
-                {isSignUp ? 'Sign In' : 'Create Account'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Info Section */}
-          <View style={styles.infoSection}>
-            <View style={styles.infoItem}>
-              <Ionicons name="sync" size={18} color={Colors.primary} />
-              <Text style={styles.infoText}>Sync progress across devices</Text>
-            </View>
-            <View style={styles.infoItem}>
-              <Ionicons name="shield-checkmark" size={18} color={Colors.primary} />
-              <Text style={styles.infoText}>Secure cloud backup</Text>
-            </View>
-            <View style={styles.infoItem}>
-              <Ionicons name="analytics" size={18} color={Colors.primary} />
-              <Text style={styles.infoText}>Track lifetime stats</Text>
+              <Text style={styles.featureText}>Lifetime expedition statistics &amp; achievements</Text>
             </View>
           </View>
         </ScrollView>
@@ -361,170 +577,310 @@ export default function AuthScreen() {
   );
 }
 
+// ── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  container: {
+  root: {
     flex: 1,
-    backgroundColor: Colors.secondary,
+    backgroundColor: '#0E0C07',
   },
+
+  // Header
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(0,0,0,0.05)',
+    paddingBottom: Spacing.md,
   },
   backButton: {
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(200,168,78,0.4)',
+  },
+  backButtonGradient: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.white,
     justifyContent: 'center',
     alignItems: 'center',
-    ...Shadows.small,
   },
-  headerContent: {
+  headerCenter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 8,
   },
   headerTitle: {
-    fontSize: FontSizes.xl,
+    fontSize: 13,
     fontWeight: '700',
-    color: Colors.text,
+    color: Colors.goldDark,
+    letterSpacing: 1.5,
+    textTransform: 'uppercase',
   },
   headerSpacer: {
     width: 40,
   },
-  keyboardView: {
-    flex: 1,
-  },
+
+  // Scroll
   scrollContent: {
-    padding: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.sm,
   },
-  // Hero Section
+
+  // Hero
   heroSection: {
     alignItems: 'center',
-    marginBottom: Spacing.xl,
+    marginBottom: Spacing.lg,
   },
-  iconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: Colors.white,
+  sealRing: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: Spacing.lg,
-    ...Shadows.medium,
+    borderWidth: 2,
+    borderColor: 'rgba(200,168,78,0.5)',
+    shadowColor: Colors.gold,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  sealInner: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    backgroundColor: 'rgba(200,168,78,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(200,168,78,0.25)',
   },
   heroTitle: {
-    fontSize: FontSizes.xxl,
-    fontWeight: '700',
-    color: Colors.text,
+    fontSize: 22,
+    fontWeight: '800',
+    color: Colors.gold,
     textAlign: 'center',
+    letterSpacing: 0.5,
     marginBottom: Spacing.sm,
+    textShadowColor: 'rgba(200,168,78,0.4)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
   },
   heroSubtitle: {
-    fontSize: FontSizes.md,
-    color: Colors.text,
-    opacity: 0.7,
-    textAlign: 'center',
-    paddingHorizontal: Spacing.lg,
-  },
-  // Form Card
-  formCard: {
-    backgroundColor: Colors.white,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    marginBottom: Spacing.lg,
-    ...Shadows.medium,
-  },
-  inputGroup: {
-    marginBottom: Spacing.md,
-  },
-  inputLabel: {
     fontSize: FontSizes.sm,
-    fontWeight: '600',
-    color: Colors.text,
-    marginBottom: Spacing.xs,
-    letterSpacing: 0.5,
+    color: 'rgba(245,237,218,0.6)',
+    textAlign: 'center',
+    paddingHorizontal: Spacing.xl,
+    lineHeight: 20,
   },
-  inputWrapper: {
+
+  // Ornament
+  ornamentRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: Colors.secondary,
-    borderRadius: BorderRadius.md,
-    borderWidth: 2,
-    borderColor: 'rgba(46, 125, 50, 0.2)',
-    paddingHorizontal: Spacing.md,
-  },
-  inputIcon: {
-    opacity: 0.6,
-    marginRight: Spacing.sm,
-  },
-  input: {
-    flex: 1,
-    height: 50,
-    fontSize: FontSizes.md,
-    color: Colors.text,
-  },
-  passwordToggle: {
-    padding: Spacing.xs,
-    opacity: 0.6,
-  },
-  submitButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: Colors.accent,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    marginTop: Spacing.sm,
+    marginBottom: Spacing.md,
     gap: Spacing.sm,
-    ...Shadows.small,
   },
-  submitButtonDisabled: {
-    opacity: 0.7,
+  ornamentLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: 'rgba(200,168,78,0.25)',
   },
-  submitButtonText: {
-    fontSize: FontSizes.lg,
-    fontWeight: '700',
-    color: Colors.white,
+  ornamentGlyph: {
+    fontSize: 14,
+    color: Colors.goldDark,
   },
-  // Toggle Section
-  toggleSection: {
+
+  // Error dispatch
+  errorDispatch: {
+    borderRadius: 8,
+    overflow: 'hidden',
+    marginBottom: Spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(200,80,80,0.5)',
+  },
+  errorGradient: {
+    padding: Spacing.md,
+    gap: 6,
+  },
+  errorHeader: {
     flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  errorTitle: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#E87070',
+    letterSpacing: 1.2,
+  },
+  errorText: {
+    fontSize: FontSizes.sm,
+    color: '#F5B0B0',
+    lineHeight: 18,
+  },
+  errorSuggestion: {
+    fontSize: FontSizes.sm,
+    color: 'rgba(245,200,180,0.7)',
+    fontStyle: 'italic',
+    lineHeight: 18,
+  },
+
+  // Form parchment card
+  formOuter: {
+    borderRadius: 12,
+    marginBottom: Spacing.lg,
+    shadowColor: 'rgba(80,50,20,0.6)',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 1,
+    shadowRadius: 16,
+    elevation: 8,
+    position: 'relative',
+  },
+  formGradient: {
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'rgba(160,120,60,0.5)',
+    padding: Spacing.lg,
+    gap: Spacing.md,
+    overflow: 'hidden',
+  },
+  // Corner ornaments
+  corner: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderColor: 'rgba(160,120,60,0.6)',
+    zIndex: 10,
+  },
+  cornerTL: { top: 5, left: 5, borderTopWidth: 2, borderLeftWidth: 2, borderRadius: 2 },
+  cornerTR: { top: 5, right: 5, borderTopWidth: 2, borderRightWidth: 2, borderRadius: 2 },
+  cornerBL: { bottom: 5, left: 5, borderBottomWidth: 2, borderLeftWidth: 2, borderRadius: 2 },
+  cornerBR: { bottom: 5, right: 5, borderBottomWidth: 2, borderRightWidth: 2, borderRadius: 2 },
+
+  // Fields
+  fieldGroup: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: Colors.goldDark,
+    letterSpacing: 1.5,
+  },
+  fieldWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,248,230,0.7)',
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: 'rgba(160,120,60,0.4)',
+    paddingHorizontal: Spacing.sm,
+    minHeight: 48,
+  },
+  fieldIcon: {
+    marginRight: Spacing.sm,
+    opacity: 0.8,
+  },
+  fieldInput: {
+    flex: 1,
+    height: 48,
+    fontSize: FontSizes.md,
+    color: '#3A2010',
+    fontWeight: '500',
+  },
+  eyeToggle: {
+    padding: 6,
+  },
+
+  // Submit button
+  submitButton: {
+    borderRadius: 8,
+    overflow: 'hidden',
+    borderWidth: 1.5,
+    borderColor: 'rgba(200,168,78,0.8)',
+    shadowColor: Colors.gold,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 6,
+    minHeight: 52,
     justifyContent: 'center',
     alignItems: 'center',
-    gap: Spacing.xs,
+  },
+  buttonHighlight: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  buttonInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  submitText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '800',
+    color: '#1C1409',
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+
+  // Mode toggle
+  toggleRow: {
+    alignItems: 'center',
+    gap: 6,
     marginBottom: Spacing.xl,
   },
-  toggleText: {
-    fontSize: FontSizes.md,
-    color: Colors.text,
-    opacity: 0.7,
+  togglePrompt: {
+    fontSize: FontSizes.sm,
+    color: 'rgba(245,237,218,0.5)',
+  },
+  toggleLinkWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   toggleLink: {
     fontSize: FontSizes.md,
-    fontWeight: '600',
-    color: Colors.accent,
+    fontWeight: '700',
+    color: Colors.gold,
+    letterSpacing: 0.3,
   },
-  // Info Section
-  infoSection: {
-    backgroundColor: 'rgba(46, 125, 50, 0.08)',
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    gap: Spacing.md,
+
+  // Features
+  featuresSection: {
+    gap: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(200,168,78,0.15)',
+    paddingTop: Spacing.lg,
   },
-  infoItem: {
+  featureItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  infoText: {
-    fontSize: FontSizes.md,
-    color: Colors.text,
-    opacity: 0.8,
+  featureBullet: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: 'rgba(200,168,78,0.1)',
+    borderWidth: 1,
+    borderColor: 'rgba(200,168,78,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  featureText: {
+    flex: 1,
+    fontSize: FontSizes.sm,
+    color: 'rgba(245,237,218,0.55)',
+    lineHeight: 18,
   },
 });

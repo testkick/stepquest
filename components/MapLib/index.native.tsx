@@ -13,7 +13,7 @@ import MapViewBase, {
   MapMarkerProps,
   MapPolylineProps,
 } from 'react-native-maps';
-import { Platform } from 'react-native';
+// Platform import removed – PROVIDER_GOOGLE used on all platforms for consistent styling
 
 // Re-export MapView with proper typing
 const MapView = React.forwardRef<MapViewBase, MapViewProps>((props, ref) => {
@@ -47,8 +47,9 @@ const Polyline: React.FC<PolylineProps> = (props) => {
   return <MapPolyline {...props} />;
 };
 
-// PROVIDER_GOOGLE - only use on Android
-const PROVIDER_GOOGLE = Platform.OS === 'android' ? RN_PROVIDER_GOOGLE : undefined;
+// PROVIDER_GOOGLE - use on all platforms for consistent custom map styling
+// Required on both iOS and Android so the Tactical Gold customMapStyle applies
+const PROVIDER_GOOGLE = RN_PROVIDER_GOOGLE;
 
 export { Marker, Polyline, PROVIDER_GOOGLE };
 export default MapView;

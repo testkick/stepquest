@@ -1,50 +1,22 @@
 /**
- * Supabase Client Configuration
- * Handles authentication and database connections for Stepquest Explorer
+ * Compatibility shim.
+ *
+ * Supabase has been removed: data lives on the StepQuest API (Railway) and
+ * login is handled by Clerk. Existing `supabase.auth.getUser()` /
+ * `getSession()` / `signOut()` calls resolve against Clerk via authClient.
+ * New code should import from '@/lib/authClient' and '@/lib/db' directly.
  */
 
-import { createClient } from '@supabase/supabase-js';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Platform } from 'react-native';
+import { authClient, isAuthConfigured } from '@/lib/authClient';
 
-const supabaseUrl = 'https://cybdboebredjsfaobvzw.supabase.co';
-const supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN5YmRib2VicmVkanNmYW9idnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjU4NTM4MDcsImV4cCI6MjA4MTQyOTgwN30.FCK4d77mQGpNrAKPMHUAI8VWukRjEAwlXTdsGtqOILk';
+/** Kept for existing imports: true when the auth provider is configured. */
+export const isSupabaseConfigured = isAuthConfigured;
 
-// Custom storage adapter for React Native
-const ExpoSecureStoreAdapter = {
-  getItem: async (key: string): Promise<string | null> => {
-    try {
-      return await AsyncStorage.getItem(key);
-    } catch {
-      return null;
-    }
-  },
-  setItem: async (key: string, value: string): Promise<void> => {
-    try {
-      await AsyncStorage.setItem(key, value);
-    } catch {
-      // Silent fail
-    }
-  },
-  removeItem: async (key: string): Promise<void> => {
-    try {
-      await AsyncStorage.removeItem(key);
-    } catch {
-      // Silent fail
-    }
-  },
+export const supabase = {
+  auth: authClient,
 };
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-  auth: {
-    storage: ExpoSecureStoreAdapter,
-    autoRefreshToken: true,
-    persistSession: true,
-    detectSessionInUrl: Platform.OS === 'web',
-  },
-});
-
-// Database types
+// Row types (unchanged; used by services/storage.ts)
 export interface ProfileRow {
   id: string;
   total_steps: number;
@@ -52,6 +24,7 @@ export interface ProfileRow {
   total_distance_km: number;
   updated_at: string;
   device_id: string | null;
+  last_ip_address: string | null;
 }
 
 export interface RouteCoordinateRow {
@@ -69,8 +42,33 @@ export interface MissionRow {
   step_target: number;
   steps_completed: number;
   reward_text: string | null;
-  completed_at: string;
+  started_at: string | null; // When mission was accepted
+  completed_at: string; // When mission was completed
   duration_minutes: number;
   created_at: string;
   route_coordinates: RouteCoordinateRow[] | null;
+  device_id: string | null; // Anonymous device ID for journey analytics
+
+  // High-Quality Discovery Engine fields
+  // POI data from Google Places
+  poi_name: string | null;
+  poi_address: string | null;
+  poi_rating: number | null;
+  poi_review_count: number | null;
+  poi_is_open_now: boolean | null;
+  poi_place_id: string | null;
+  poi_latitude: number | null;
+  poi_longitude: number | null;
+
+  // AI narrative data
+  destination_type: string | null;
+  destination_archetype: string | null;
+  destination_narrative: string | null;
+
+  // Completion metrics
+  completion_type: 'steps' | 'proximity' | null;
+  environment_type: string | null;
+
+  // Tracking attribution
+  idfa: string | null;
 }

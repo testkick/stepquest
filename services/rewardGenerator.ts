@@ -3,8 +3,27 @@
  * Generates creative reward text when missions are completed
  */
 
-import { generateText } from '@fastshot/ai';
+import { generateText, configureNewell } from '@fastshot/ai';
 import { MissionVibe } from '@/types/mission';
+import { getEnvVar } from '@/utils/envConfig';
+
+/**
+ * Ensure Newell AI SDK is configured before API calls.
+ * Defensive safety net for race conditions on early calls.
+ */
+let newellConfigured = false;
+const ensureNewellConfigured = () => {
+  if (newellConfigured) return;
+  const projectId = getEnvVar('EXPO_PUBLIC_PROJECT_ID');
+  const apiUrl = getEnvVar('EXPO_PUBLIC_NEWELL_API_URL');
+  if (projectId) {
+    configureNewell({
+      projectId,
+      ...(apiUrl ? { apiUrl } : {}),
+    });
+    newellConfigured = true;
+  }
+};
 
 // Vibe-specific reward themes
 const REWARD_THEMES: Record<MissionVibe, string[]> = {
@@ -58,6 +77,7 @@ export const generateRewardText = async (
   vibe: MissionVibe,
   stepsCompleted: number
 ): Promise<string> => {
+  ensureNewellConfigured();
   const themes = REWARD_THEMES[vibe];
   const randomTheme = themes[Math.floor(Math.random() * themes.length)];
 
@@ -88,8 +108,14 @@ Respond with ONLY the reward text, no quotes or extra formatting.`;
 
     // Fallback to default
     return getDefaultReward(vibe);
-  } catch (error) {
-    console.error('Error generating reward:', error);
+  } catch (error: unknown) {
+    // Properly serialize error for logging — prevents "[object Object]" in logs
+    const errorMessage = error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null
+        ? JSON.stringify(error)
+        : String(error);
+    console.warn('⚠️ AI reward generation failed (using fallback):', errorMessage);
     return getDefaultReward(vibe);
   }
 };

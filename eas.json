@@ -10,7 +10,10 @@
       "env": {
         "EXPO_PUBLIC_NEWELL_API_URL": "https://newell.fastshot.ai",
         "EXPO_PUBLIC_PROJECT_ID": "6f21e3fb-3030-44a5-b579-59ee87110735",
-        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+        "EXPO_PUBLIC_AUTH_BROKER_URL": "https://oauth.fastshot.ai",
+        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo",
+        "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ"
       }
     },
     "preview": {
@@ -18,7 +21,10 @@
       "env": {
         "EXPO_PUBLIC_NEWELL_API_URL": "https://newell.fastshot.ai",
         "EXPO_PUBLIC_PROJECT_ID": "6f21e3fb-3030-44a5-b579-59ee87110735",
-        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+        "EXPO_PUBLIC_AUTH_BROKER_URL": "https://oauth.fastshot.ai",
+        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo",
+        "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ"
       },
       "ios": {
         "simulator": false
@@ -29,7 +35,10 @@
       "env": {
         "EXPO_PUBLIC_NEWELL_API_URL": "https://newell.fastshot.ai",
         "EXPO_PUBLIC_PROJECT_ID": "6f21e3fb-3030-44a5-b579-59ee87110735",
-        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo"
+        "EXPO_PUBLIC_AUTH_BROKER_URL": "https://oauth.fastshot.ai",
+        "GOOGLE_MAPS_API_KEY": "AIzaSyA8rAIJ8RCfSdBamPrN-JxILhHkYiGW0Zo",
+        "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ"
       }
     }
   },

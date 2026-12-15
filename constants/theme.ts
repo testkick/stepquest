@@ -14,6 +14,25 @@ export const Colors = {
   white: '#FFFFFF',
   black: '#000000',
 
+  // Gold palette – premium navigation aesthetic
+  gold: '#C8A84E', // Primary gold
+  goldLight: '#E8D48B', // Light gold highlights
+  goldDark: '#A68A3E', // Dark gold / shadow
+  goldGlow: 'rgba(200, 168, 78, 0.6)', // Glowing gold
+  goldMuted: 'rgba(200, 168, 78, 0.25)', // Soft gold halo
+  goldBorder: 'rgba(200, 168, 78, 0.5)', // Gold border
+
+  // Charcoal & off-white palette
+  charcoal: '#3A3A3A', // Charcoal grey
+  charcoalLight: '#5A5A5A', // Light charcoal
+  offWhite: '#FAF8F0', // Off-white parchment
+  parchment: '#F2EDE0', // Warm parchment
+  parchmentDark: '#E5DECE', // Darker parchment
+
+  // Muted path colours
+  pathGrey: '#B0ADA6', // Completed path grey
+  pathGreyLight: 'rgba(176, 173, 166, 0.4)', // Subtle walked path
+
   // Transparency variants
   primaryTransparent: 'rgba(46, 125, 50, 0.8)',
   secondaryTransparent: 'rgba(245, 245, 220, 0.9)',
@@ -21,16 +40,19 @@ export const Colors = {
 
   // HUD specific
   hudBackground: 'rgba(38, 50, 56, 0.85)', // Deep Charcoal with transparency
-  hudBorder: 'rgba(46, 125, 50, 0.5)',
+  hudBorder: 'rgba(200, 168, 78, 0.5)', // Gold tint border
+  hudGlass: 'rgba(250, 248, 240, 0.75)', // Frosted glass background
 
   // Status colors
   energyHigh: '#4CAF50',
   energyMedium: '#FFC107',
   energyLow: '#F44336',
+  success: '#4CAF50',
+  error: '#F44336',
 
   // Map marker
-  markerPulse: 'rgba(46, 125, 50, 0.3)',
-  markerCore: '#2E7D32',
+  markerPulse: 'rgba(200, 168, 78, 0.3)', // Gold pulse
+  markerCore: '#C8A84E', // Gold core
 };
 
 export const Spacing = {
