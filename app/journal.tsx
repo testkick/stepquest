@@ -1062,7 +1062,7 @@ export default function JournalScreen() {
                 <Text style={styles.identitySubtitle}>
                   {isAuthenticated
                     ? `${user?.email} \u2022 Ledger Sealed`
-                    : 'Last 5 reports available'
+                    : 'Guest mode \u2022 last 5 reports shown'
                   }
                 </Text>
               </View>
@@ -1082,6 +1082,33 @@ export default function JournalScreen() {
                 {isAuthenticated ? 'FULL ACCESS' : 'LIMITED \u2022 5 REPORTS'}
               </Text>
             </View>
+
+            {/* Guest: sign-up / sign-in right where the limit is shown */}
+            {!isAuthenticated ? (
+              <TouchableOpacity
+                style={styles.identitySignUp}
+                onPress={handleSealLedger}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityLabel="Create an account or sign in to save all your field reports"
+              >
+                <LinearGradient
+                  colors={[Leather.waxRedLight, Leather.waxRed]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.identitySignUpGradient}
+                >
+                  <Ionicons name="lock-closed" size={18} color="#E8DCC8" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.identitySignUpTitle}>Create account or sign in</Text>
+                    <Text style={styles.identitySignUpSubtitle}>
+                      Free {'\u2022'} Saves every field report, not just the last 5
+                    </Text>
+                  </View>
+                  <Ionicons name="arrow-forward" size={18} color="rgba(232, 220, 200, 0.8)" />
+                </LinearGradient>
+              </TouchableOpacity>
+            ) : null}
           </View>
 
           {/* ============================================================ */}
@@ -1645,6 +1672,7 @@ const styles = StyleSheet.create({
   },
   identityNameRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
     marginBottom: 4,
@@ -2158,6 +2186,30 @@ const styles = StyleSheet.create({
     color: Leather.textSecondary,
     fontStyle: 'italic',
     lineHeight: 17,
+  },
+
+  // Guest sign-up button inside the identity card
+  identitySignUp: {
+    marginTop: 16,
+    borderRadius: 12,
+    overflow: 'hidden',
+  },
+  identitySignUpGradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  identitySignUpTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#E8DCC8',
+  },
+  identitySignUpSubtitle: {
+    fontSize: 11,
+    color: 'rgba(232, 220, 200, 0.7)',
+    marginTop: 2,
   },
 
   // Seal the Ledger CTA
