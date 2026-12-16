@@ -13,7 +13,6 @@
 import { supabase, isSupabaseConfigured } from '@/lib/supabase';
 import { db } from '@/lib/db';
 import { getMAID } from '@/services/maid';
-import { getCachedIDFA } from '@/services/idfaService';
 
 // ============================================================================
 // Helpers
@@ -140,9 +139,7 @@ export const logHealthMetrics = async (entry: HealthMetricsLog): Promise<void> =
   try {
     const [deviceId, userId] = await Promise.all([getMAID(), getCurrentUserId()]);
 
-    // Attach cached IDFA if available (primary persistent identifier when authorized)
-    const idfa = getCachedIDFA();
-
+    // Health data is never linked to an advertising identifier (App Store 5.1.3).
     const { error } = await db.from('health_metrics').upsert(
       {
         user_id: userId,
@@ -152,7 +149,6 @@ export const logHealthMetrics = async (entry: HealthMetricsLog): Promise<void> =
         calories: entry.calories,
         metric_date: entry.metricDate,
         synced_at: new Date().toISOString(),
-        idfa: idfa || null,
       },
       {
         onConflict: 'device_id,metric_date',
