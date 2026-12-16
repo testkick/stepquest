@@ -833,15 +833,26 @@ export default function ExplorerDashboard() {
   // AND a real coordinate). Previously the timer started on map-ready alone, so
   // when GPS arrived later (first launch, permission granted after onboarding)
   // the marker mounted with tracksViewChanges=false and iOS drew a blank image.
-  const userMarkerCanRender = isMapReady && !!(location || stickyPosition);
+  // Keyed on LIVE GPS only: the marker never renders from the persisted
+  // stickyPosition alone, so starting the window on that froze a marker that
+  // hadn't mounted yet. Also re-opened whenever the app returns to the
+  // foreground (e.g. back from Settings after granting location).
+  const userMarkerCanRender = isMapReady && !!location;
+  const [userMarkerRefreshKey, setUserMarkerRefreshKey] = useState(0);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') setUserMarkerRefreshKey((k) => k + 1);
+    });
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     if (!userMarkerCanRender) return;
     setUserMarkerTracksViewChanges(true);
     const timer = setTimeout(() => {
       setUserMarkerTracksViewChanges(false);
-    }, 1500);
+    }, 2500);
     return () => clearTimeout(timer);
-  }, [userMarkerCanRender]);
+  }, [userMarkerCanRender, userMarkerRefreshKey]);
   const locationRef = useRef(location); // REF mirror – stable for callbacks
   useEffect(() => { locationRef.current = location; }, [location]);
 
@@ -978,7 +989,18 @@ export default function ExplorerDashboard() {
       // user denied HealthKit but kept location), skip the location overlay —
       // it cannot guide them to re-enable health. App will function without health data.
       if (!locationOk) {
-        setShowLocationDeniedOverlay(true);
+        // Never asked yet (e.g. reinstall while still signed in): go to the
+        // permissions screen so iOS can actually show its prompt. Only show the
+        // "Open Settings" overlay when location was really denied.
+        if (!guardHasFiredRef.current) {
+          guardHasFiredRef.current = true;
+          ExpoLocation.getForegroundPermissionsAsync()
+            .then((p) => {
+              if (p.status === 'undetermined') router.replace('/permissions');
+              else setShowLocationDeniedOverlay(true);
+            })
+            .catch(() => setShowLocationDeniedOverlay(true));
+        }
       } else {
         // Location is fine; health/motion may be missing but that's non-blocking.
         // Dismiss any leftover overlay so the user doesn't get stuck.

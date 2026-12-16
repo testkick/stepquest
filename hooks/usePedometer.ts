@@ -39,6 +39,11 @@ export const usePedometer = (): UsePedometerResult => {
    */
   const fetchTodaySteps = useCallback(async () => {
     try {
+      // Reading step history triggers Apple's Motion prompt, so only read once
+      // the user has granted it on the permissions screen.
+      const perm = await Pedometer.getPermissionsAsync();
+      if (perm.status !== 'granted') return 0;
+
       const end = new Date();
       const start = new Date();
       start.setHours(0, 0, 0, 0);
