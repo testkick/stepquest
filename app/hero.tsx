@@ -10,7 +10,7 @@
  * - Stamina bar based on daily activity
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -19,6 +19,7 @@ import {
   Pressable,
   Dimensions,
   Platform,
+  TextInput,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -37,6 +38,7 @@ import { usePlayerProgression } from '@/hooks/usePlayerProgression';
 import { useAuth } from '@/contexts/AuthContext';
 import { getXPForLevel } from '@/types/progression';
 import { stepsToKm } from '@/constants/theme';
+import { getOperativeProfile, saveOperativeProfile } from '@/services/dataBackboneService';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const DAILY_GOAL = 10000;
@@ -51,12 +53,42 @@ export default function HeroDashboard() {
   const zone = useMemo(() => getZone(steps, DAILY_GOAL), [steps]);
   const accentColor = ZONE_ACCENT[zone] || '#C8A84E';
 
+  // Explorer name (set here; moved out of onboarding)
+  const [explorerName, setExplorerName] = useState<string>('');
+  const [fitnessGoals, setFitnessGoals] = useState<string>('General Fitness');
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [savingName, setSavingName] = useState(false);
+
+  useEffect(() => {
+    getOperativeProfile()
+      .then((p) => {
+        setExplorerName(p.operativeName?.trim() || '');
+        if (p.fitnessGoals) setFitnessGoals(p.fitnessGoals);
+      })
+      .catch(() => { /* keep defaults */ });
+  }, [user?.id]);
+
+  const handleSaveName = useCallback(async () => {
+    const name = nameDraft.trim();
+    if (name.length < 2) return;
+    setSavingName(true);
+    try {
+      await saveOperativeProfile(name, fitnessGoals);
+      setExplorerName(name);
+      setEditingName(false);
+    } finally {
+      setSavingName(false);
+    }
+  }, [nameDraft, fitnessGoals]);
+
   // Derive hero display name
   const heroName = useMemo(() => {
+    if (explorerName) return explorerName;
     if (profile?.username) return profile.username;
     if (user?.email) return user.email.split('@')[0];
     return 'Adventurer';
-  }, [profile, user]);
+  }, [explorerName, profile, user]);
 
   // Total stats from profile or defaults
   const totalSteps = profile?.stats?.totalSteps || 0;
@@ -133,6 +165,57 @@ export default function HeroDashboard() {
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
       >
+        {/* Explorer name */}
+        <ParchmentCard style={styles.xpCard} variant="dark">
+          <View style={styles.nameRow}>
+            <Ionicons name="person-circle-outline" size={22} color="#C8A84E" />
+            {editingName ? (
+              <>
+                <TextInput
+                  style={styles.nameInput}
+                  value={nameDraft}
+                  onChangeText={setNameDraft}
+                  placeholder="Your explorer name"
+                  placeholderTextColor="rgba(232,220,200,0.4)"
+                  autoFocus
+                  maxLength={24}
+                  returnKeyType="done"
+                  onSubmitEditing={handleSaveName}
+                  accessibilityLabel="Explorer name"
+                />
+                <Pressable
+                  onPress={handleSaveName}
+                  disabled={savingName || nameDraft.trim().length < 2}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save explorer name"
+                >
+                  <Text style={[styles.nameAction, nameDraft.trim().length < 2 && { opacity: 0.4 }]}>
+                    {savingName ? 'Saving…' : 'Save'}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.nameLabel}>EXPLORER NAME</Text>
+                  <Text style={styles.nameValue}>{explorerName || 'Not set yet'}</Text>
+                </View>
+                <Pressable
+                  onPress={() => { setNameDraft(explorerName); setEditingName(true); }}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={explorerName ? 'Edit explorer name' : 'Set explorer name'}
+                >
+                  <Text style={styles.nameAction}>{explorerName ? 'Edit' : 'Set'}</Text>
+                </Pressable>
+              </>
+            )}
+          </View>
+        </ParchmentCard>
+
+        <View style={styles.sectionGap} />
+
         {/* XP Progress Card */}
         <ParchmentCard style={styles.xpCard} variant="dark">
           <View style={styles.xpCardInner}>
@@ -321,6 +404,39 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
 
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  nameLabel: {
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: '700',
+    color: 'rgba(232,220,200,0.55)',
+  },
+  nameValue: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#E8DCC8',
+    marginTop: 2,
+  },
+  nameInput: {
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '700',
+    color: '#E8DCC8',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(200,168,78,0.5)',
+    paddingVertical: 4,
+  },
+  nameAction: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#C8A84E',
+  },
   sectionGap: {
     height: 14,
   },

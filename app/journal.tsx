@@ -65,6 +65,7 @@ import { usePermissionStatus } from '@/hooks/usePermissionStatus';
 import { ExplorerJournalSection } from '@/components/journal/ExplorerJournalSection';
 import { RegionalBestiary } from '@/components/journal/RegionalBestiary';
 import { MistAnalysisModal } from '@/components/MistAnalysisModal';
+import { getOperativeProfile } from '@/services/dataBackboneService';
 
 const HEALTH_PROMPT_DISMISSED_KEY = '@health_prompt_dismissed';
 
@@ -140,6 +141,12 @@ interface FieldReport {
 export default function JournalScreen() {
   const insets = useSafeAreaInsets();
   const { isAuthenticated, user, isLoading: authLoading, lastSyncTimestamp } = useAuth();
+  const [explorerName, setExplorerName] = useState<string>('');
+  useEffect(() => {
+    getOperativeProfile()
+      .then((p) => setExplorerName(p.operativeName?.trim() || ''))
+      .catch(() => { /* keep fallback */ });
+  }, [user?.id]);
 
   const [stats, setStats] = useState<UserStats | null>(null);
   const [history, setHistory] = useState<CompletedMission[]>([]);
@@ -602,9 +609,11 @@ export default function JournalScreen() {
   const weekComparison = compareWeeks(weeklyHistoryFull, previousWeekHealthData, weeklyMissions, previousWeekMissions);
 
   // Operative name
-  const operativeName = isAuthenticated
-    ? (user?.email?.split('@')[0] || 'Operative')
-    : 'Unidentified Operative';
+  const operativeName = explorerName
+    ? explorerName
+    : isAuthenticated
+      ? (user?.email?.split('@')[0] || 'Operative')
+      : 'Unidentified Operative';
 
   // Field report totals for anonymous users
   const anonReportTotals = fieldReports.reduce(

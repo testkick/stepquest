@@ -929,8 +929,8 @@ export default function ExplorerDashboard() {
     lastTapRef.current = now;
   }, []);
 
-  // Root-level permission guard: redirect to earliest uncompleted onboarding screen
-  // Sequence: data-transparency(1) → healthkit-onboarding(2) → location-onboarding(3) → ledger-authorization(4-5)
+  // Root-level permission guard: send first-time users into onboarding
+  // Sequence: welcome(1) → permissions(2) → tracking / ATT(3)
   useEffect(() => {
     // Skip the guard entirely if we are NOT on the root "/" path — the user is
     // already in an onboarding modal (ledger-authorization, etc.) presented on
@@ -953,6 +953,12 @@ export default function ExplorerDashboard() {
     if (allPermsGranted) {
       // All permissions present — dismiss any overlay for returning users
       setShowLocationDeniedOverlay(false);
+      if (!hasCompletedOnboarding && !guardHasFiredRef.current) {
+        // Permissions done but onboarding never finished (quit before the ATT step)
+        guardHasFiredRef.current = true;
+        router.replace('/tracking');
+        return;
+      }
       guardHasFiredRef.current = false; // Reset so it can fire again if perms are revoked later
       return;
     }
@@ -978,21 +984,9 @@ export default function ExplorerDashboard() {
     if (guardHasFiredRef.current) return;
     guardHasFiredRef.current = true;
 
-    // First-time user: redirect to earliest uncompleted step in the onboarding sequence.
-    // Step order: data-transparency → healthkit-onboarding → location-onboarding → ledger-authorization
-    // We redirect to the FIRST screen whose prerequisite permissions are still missing.
-    if (!healthOk || !motionOk) {
-      // Health or Motion not granted → must go through healthkit-onboarding (or earlier)
-      // Always start from data-transparency so user sees full disclosure first
-      router.replace('/data-transparency');
-      return;
-    }
-
-    if (!locationOk) {
-      // Health & Motion are ok but Location missing → skip to location-onboarding
-      router.replace('/location-onboarding');
-      return;
-    }
+    // First-time user: start the 3-step onboarding. Location already granted
+    // (e.g. reinstall) still goes through Welcome so ATT is asked up front.
+    router.replace('/welcome');
   }, [
     currentPathname,
     isChecking,

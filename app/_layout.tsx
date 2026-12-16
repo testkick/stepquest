@@ -27,9 +27,9 @@ LogBox.ignoreLogs([
 
 export default function RootLayout() {
   // ─── App Initialization ──────────────────────────────────────────────────────
-  // NOTE: ATT (App Tracking Transparency) is now triggered by a direct user
-  // gesture inside the ledger-authorization onboarding flow (Step 1 — Surveyor's
-  // Warrant), per Apple guideline 5.1.2(i). It must NOT be requested here.
+  // NOTE: ATT (App Tracking Transparency) is triggered by a direct user
+  // gesture on onboarding step 3 (app/tracking.tsx), per Apple guideline
+  // 5.1.2(i). It must NOT be requested here.
   useEffect(() => {
     const initializeApp = async () => {
       console.log('🚀 ========== APP INITIALIZATION ==========');
@@ -167,13 +167,16 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
-                name="ledger-authorization"
-                options={{
-                  headerShown: false,
-                  title: 'Authorize Ledger',
-                  animation: 'fade',
-                  presentation: 'modal',
-                }}
+                name="welcome"
+                options={{ headerShown: false, title: 'Welcome', animation: 'fade', gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="permissions"
+                options={{ headerShown: false, title: 'Allow access', animation: 'fade', gestureEnabled: false }}
+              />
+              <Stack.Screen
+                name="tracking"
+                options={{ headerShown: false, title: 'Tracking', animation: 'fade', gestureEnabled: false }}
               />
               <Stack.Screen
                 name="hero"
@@ -181,33 +184,6 @@ export default function RootLayout() {
                   headerShown: false,
                   title: 'Hero Dashboard',
                   animation: 'slide_from_bottom',
-                }}
-              />
-              <Stack.Screen
-                name="healthkit-onboarding"
-                options={{
-                  headerShown: false,
-                  title: 'Sync Your Journey',
-                  animation: 'fade',
-                  gestureEnabled: false,
-                }}
-              />
-              <Stack.Screen
-                name="data-transparency"
-                options={{
-                  headerShown: false,
-                  title: 'Data Transparency Ledger',
-                  animation: 'fade',
-                  gestureEnabled: false,
-                }}
-              />
-              <Stack.Screen
-                name="location-onboarding"
-                options={{
-                  headerShown: false,
-                  title: 'World Access',
-                  animation: 'fade',
-                  gestureEnabled: false,
                 }}
               />
             </Stack>
