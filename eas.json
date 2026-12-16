@@ -14,7 +14,7 @@
         "GOOGLE_MAPS_API_KEY": "AIzaSyDCwz7yEy5LAlWK9eueAGTPzIGrDBqRpxQ",
         "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "EXPO_PUBLIC_ADMOB_BANNER_IOS": ""
+        "EXPO_PUBLIC_ADMOB_BANNER_IOS": "ca-app-pub-6132197283655690/6870634756"
       }
     },
     "preview": {
@@ -26,7 +26,7 @@
         "GOOGLE_MAPS_API_KEY": "AIzaSyDCwz7yEy5LAlWK9eueAGTPzIGrDBqRpxQ",
         "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "EXPO_PUBLIC_ADMOB_BANNER_IOS": ""
+        "EXPO_PUBLIC_ADMOB_BANNER_IOS": "ca-app-pub-6132197283655690/6870634756"
       },
       "ios": {
         "simulator": false
@@ -41,7 +41,7 @@
         "GOOGLE_MAPS_API_KEY": "AIzaSyDCwz7yEy5LAlWK9eueAGTPzIGrDBqRpxQ",
         "EXPO_PUBLIC_API_URL": "https://api-production-2bc4548f.up.railway.app",
         "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_Y29uY2lzZS1jb3ctNjQwLmNsZXJrLmFjY291bnRzLmRldiQ",
-        "EXPO_PUBLIC_ADMOB_BANNER_IOS": ""
+        "EXPO_PUBLIC_ADMOB_BANNER_IOS": "ca-app-pub-6132197283655690/6870634756"
       }
     }
   },
