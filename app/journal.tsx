@@ -66,6 +66,7 @@ import { ExplorerJournalSection } from '@/components/journal/ExplorerJournalSect
 import { RegionalBestiary } from '@/components/journal/RegionalBestiary';
 import { MistAnalysisModal } from '@/components/MistAnalysisModal';
 import { getOperativeProfile } from '@/services/dataBackboneService';
+import { AdBanner } from '@/components/AdBanner';
 
 const HEALTH_PROMPT_DISMISSED_KEY = '@health_prompt_dismissed';
 
@@ -1454,6 +1455,9 @@ export default function JournalScreen() {
               </Text>
             ) : null}
           </View>
+
+          {/* Banner ad (renders nothing until consent + SDK are ready) */}
+          <AdBanner />
 
         </Animated.View>
       </ScrollView>

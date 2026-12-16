@@ -1,8 +1,9 @@
 /**
- * Onboarding 3/3 — App Tracking Transparency
- * Neutral explainer, then the system ATT prompt on "Continue". Per Apple's
- * ATT rules: no incentive to allow, no look-alike of the system dialog, and
- * nothing in the app depends on the answer. Finishing this screen completes
+ * Onboarding 3/3 — Ads consent + App Tracking Transparency
+ * Neutral explainer, then on "Continue": Google's consent form (only where
+ * required: EEA/UK/CH), then the system ATT prompt, then the ad SDK starts.
+ * Per Apple's ATT rules: no incentive to allow, no look-alike of the system
+ * dialog, and nothing in the app depends on the answer. Finishing this screen completes
  * onboarding (replaces ledger-authorization's warrant / name / seal steps;
  * the explorer name is now set on the Hero screen).
  */
@@ -16,6 +17,7 @@ import { OnboardingShell, PrimaryButton, OB, shellStyles } from '@/components/on
 import { getOperativeProfile, saveOperativeProfile } from '@/services/dataBackboneService';
 import { setNeedsProfileSetup } from '@/services/silentLedger';
 import { forcePermissionRecheck } from '@/hooks/usePermissionStatus';
+import { gatherAdsConsent, initAds } from '@/services/ads';
 
 let ATT: {
   getTrackingPermissionsAsync: () => Promise<{ status: string; canAskAgain?: boolean }>;
@@ -36,7 +38,10 @@ export default function TrackingScreen() {
     setBusy(true);
     try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { /* */ }
 
-    // 1) System ATT prompt (only shown by iOS if not yet answered)
+    // 1) Google consent form — only appears where legally required (EEA/UK/CH)
+    await gatherAdsConsent();
+
+    // 2) System ATT prompt (only shown by iOS if not yet answered)
     try {
       if (ATT) {
         const current = await ATT.getTrackingPermissionsAsync();
@@ -46,7 +51,7 @@ export default function TrackingScreen() {
       }
     } catch { /* proceed regardless of the answer */ }
 
-    // 2) Mark onboarding complete (keeps any name already set)
+    // 3) Mark onboarding complete (keeps any name already set)
     try {
       const existing = await getOperativeProfile();
       await saveOperativeProfile(existing.operativeName ?? '', existing.fitnessGoals || 'General Fitness');
@@ -55,6 +60,7 @@ export default function TrackingScreen() {
       console.error('Failed to save onboarding completion:', err);
     }
     try { await forcePermissionRecheck(); } catch { /* non-fatal */ }
+    initAds().catch(() => { /* ads stay off; app unaffected */ });
 
     try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { /* */ }
     router.replace('/');
@@ -63,9 +69,9 @@ export default function TrackingScreen() {
   return (
     <OnboardingShell
       step={3}
-      icon="finger-print"
-      title="One more question"
-      subtitle="Next, iOS will ask whether StepQuest may use your device’s advertising identifier."
+      icon="megaphone"
+      title="About ads"
+      subtitle="StepQuest is free and shows a small banner ad on some screens. Next, iOS will ask whether those ads can use your device’s advertising identifier."
       footer={<PrimaryButton label="Continue" onPress={handleContinue} loading={busy} />}
     >
       <View style={shellStyles.card}>
@@ -76,7 +82,7 @@ export default function TrackingScreen() {
           <View style={{ flex: 1 }}>
             <Text style={shellStyles.rowTitle}>It’s your choice</Text>
             <Text style={shellStyles.rowText}>
-              Quests, the map, your journal and your account work exactly the same whichever you pick.
+              You’ll see the same ads either way; they’re just less tailored if you say no. Quests, the map, your journal and your account work exactly the same.
             </Text>
           </View>
         </View>
@@ -85,8 +91,10 @@ export default function TrackingScreen() {
             <Ionicons name="settings" size={20} color={OB.gold} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={shellStyles.rowTitle}>Change it any time</Text>
-            <Text style={shellStyles.rowText}>Settings → Privacy & Security → Tracking.</Text>
+            <Text style={shellStyles.rowTitle}>Your health data stays out of ads</Text>
+            <Text style={shellStyles.rowText}>
+              Steps and Apple Health data are never used for advertising. Change this choice any time in Settings → Privacy & Security → Tracking.
+            </Text>
           </View>
         </View>
       </View>

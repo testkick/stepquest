@@ -15,7 +15,7 @@
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "Stepquest uses your location to track your walking routes and show your current position on the map while you are using the app.",
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Stepquest uses your location in the background to continuously record your walking route and steps even when the app is not open.",
-        "NSUserTrackingUsageDescription": "This identifier will be used to link your discovered relics across your devices and to provide localized weather-based expedition events in your specific region.",
+        "NSUserTrackingUsageDescription": "StepQuest uses this identifier to show you more relevant ads.",
         "NSMotionUsageDescription": "Stepquest uses motion and fitness data to count your steps and measure your physical activity.",
         "NSHealthShareUsageDescription": "Stepquest reads your daily step count and walking + running distance from Apple Health to power your fitness quests, calculate expedition progress, and display real-time activity metrics on the map. This data stays on your device and is never shared with third parties.",
         "NSHealthUpdateUsageDescription": "Stepquest writes workout summaries and step milestones to Apple Health so your quest achievements are reflected in your overall health record. This keeps your Health app up to date with completed expeditions and distance achievements.",

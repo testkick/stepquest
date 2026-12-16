@@ -39,6 +39,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getXPForLevel } from '@/types/progression';
 import { stepsToKm } from '@/constants/theme';
 import { getOperativeProfile, saveOperativeProfile } from '@/services/dataBackboneService';
+import { AdBanner } from '@/components/AdBanner';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const DAILY_GOAL = 10000;
@@ -287,6 +288,9 @@ export default function HeroDashboard() {
             </View>
           </Pressable>
         </View>
+
+        {/* Banner ad (renders nothing until consent + SDK are ready) */}
+        <AdBanner />
 
         {/* Pedometer availability notice */}
         {!isAvailable && Platform.OS !== 'web' && (
