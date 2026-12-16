@@ -26,6 +26,7 @@ import * as Haptics from 'expo-haptics';
 import { Colors, Spacing, BorderRadius, FontSizes } from '@/constants/theme';
 import { useAuth } from '@/contexts/AuthContext';
 import { setNeedsProfileSetup } from '@/services/silentLedger';
+import { pushLocalOperativeProfile } from '@/services/dataBackboneService';
 import * as AppleAuthentication from 'expo-apple-authentication';
 
 type AuthStep = 'email' | 'code';
@@ -204,9 +205,12 @@ export default function AuthScreen() {
   // After any successful sign-in
   const finishAuth = async (newUser: boolean) => {
     playSuccessChime();
-    if (newUser) {
+    // A guest who already went through onboarding on this phone keeps it:
+    // copy name/goals into the new account and go straight back.
+    const onboardedHere = await pushLocalOperativeProfile();
+    if (newUser && !onboardedHere) {
       await setNeedsProfileSetup(true);
-      setTimeout(() => router.replace('/data-transparency'), 100);
+      setTimeout(() => router.replace('/'), 100); // home screen starts onboarding
     } else {
       setTimeout(() => router.back(), 100);
     }

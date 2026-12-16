@@ -263,6 +263,24 @@ export const saveOperativeProfile = async (
 };
 
 /**
+ * Copy this device's onboarding (name, goals, completed flag) into the signed-in
+ * account. Used right after a guest signs up so they skip onboarding.
+ * Returns true when the device had completed onboarding.
+ */
+export const pushLocalOperativeProfile = async (): Promise<boolean> => {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEYS.OPERATIVE_PROFILE);
+    const local: OperativeProfile | null = raw ? JSON.parse(raw) : null;
+    if (!local?.onboardingCompleted) return false;
+    await saveOperativeProfile(local.operativeName ?? '', local.fitnessGoals ?? '');
+    return true;
+  } catch (err) {
+    console.warn('⚠️ Could not carry local onboarding into account:', err);
+    return false;
+  }
+};
+
+/**
  * Get operative profile from cloud or local cache.
  *
  * Priority order:
@@ -297,10 +315,18 @@ export const getOperativeProfile = async (): Promise<OperativeProfile> => {
         // This is the key fix for unverified users: their player_profiles row
         // may exist (created by trigger) but have null name/goals if the
         // profile UPDATE was blocked before email confirmation.
+        // Onboarding done on this device counts even if the account row is
+        // new (e.g. a guest who just signed up): either source being true wins.
+        const onboardingCompleted =
+          data.onboarding_completed === true || localProfile?.onboardingCompleted === true;
+        if (onboardingCompleted && data.onboarding_completed !== true) {
+          // Carry the device's onboarding into the new account (fire and forget)
+          pushLocalOperativeProfile().catch(() => {});
+        }
         return {
           operativeName: data.operative_name ?? localProfile?.operativeName ?? null,
           fitnessGoals: data.fitness_goals ?? localProfile?.fitnessGoals ?? null,
-          onboardingCompleted: data.onboarding_completed ?? localProfile?.onboardingCompleted ?? false,
+          onboardingCompleted,
         };
       }
     } catch {
