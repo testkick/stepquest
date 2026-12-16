@@ -1034,7 +1034,7 @@ export default function JournalScreen() {
             <View style={styles.vitalsPrivacyRow}>
               <Ionicons name="lock-closed" size={10} color={Leather.textMuted} />
               <Text style={styles.vitalsPrivacyText}>
-                {'Health data stays on-device • Never sold • Tap to manage in Ledger →'}
+                {'Health data never used for ads • Never sold • Tap to manage →'}
               </Text>
             </View>
           </TouchableOpacity>
@@ -1129,7 +1129,7 @@ export default function JournalScreen() {
               <View style={styles.syncBanner}>
                 <Ionicons name="checkmark-circle" size={14} color={Leather.success} />
                 <Text style={styles.syncBannerText}>
-                  Ledger sealed \u2022 All field data secured to cloud
+                  Ledger sealed • All field data secured to cloud
                 </Text>
               </View>
 

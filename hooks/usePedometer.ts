@@ -131,12 +131,19 @@ export const usePedometer = (): UsePedometerResult => {
           return;
         }
 
-        // Request permission (iOS)
-        const permission = await Pedometer.requestPermissionsAsync();
-        if (permission.status !== 'granted') {
-          setErrorMsg('Motion permission denied. Please enable it in settings.');
-          return;
+        // Never show the Motion prompt from here — it belongs to onboarding step 2
+        // (app/permissions.tsx). Just wait until the user has granted it there.
+        let permission = await Pedometer.getPermissionsAsync();
+        while (isMounted && permission.status !== 'granted') {
+          if (permission.status === 'denied') {
+            setErrorMsg('Motion permission denied. Please enable it in settings.');
+          }
+          await new Promise((r) => setTimeout(r, 3000));
+          if (!isMounted) return;
+          permission = await Pedometer.getPermissionsAsync();
         }
+        if (!isMounted) return;
+        setErrorMsg(null);
 
         // Get step count from midnight today - this ensures we display the user's
         // actual daily total immediately upon app launch

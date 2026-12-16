@@ -60,7 +60,7 @@
       <true/>
     </dict>
     <key>NSHealthShareUsageDescription</key>
-    <string>Stepquest reads your daily step count and walking + running distance from Apple Health to power your fitness quests, calculate expedition progress, and display real-time activity metrics on the map. This data stays on your device and is never shared with third parties.</string>
+    <string>StepQuest reads your steps, walking distance and active energy from Apple Health to track your quests and show your progress. Daily totals are saved to your StepQuest account so your history is kept. Health data is never used for advertising and never sold.</string>
     <key>NSHealthUpdateUsageDescription</key>
     <string>Stepquest writes workout summaries and step milestones to Apple Health so your quest achievements are reflected in your overall health record. This keeps your Health app up to date with completed expeditions and distance achievements.</string>
     <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

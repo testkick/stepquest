@@ -17,7 +17,7 @@
         "NSLocationAlwaysAndWhenInUseUsageDescription": "Stepquest uses your location in the background to continuously record your walking route and steps even when the app is not open.",
         "NSUserTrackingUsageDescription": "StepQuest uses this identifier to show you more relevant ads.",
         "NSMotionUsageDescription": "Stepquest uses motion and fitness data to count your steps and measure your physical activity.",
-        "NSHealthShareUsageDescription": "Stepquest reads your daily step count and walking + running distance from Apple Health to power your fitness quests, calculate expedition progress, and display real-time activity metrics on the map. This data stays on your device and is never shared with third parties.",
+        "NSHealthShareUsageDescription": "StepQuest reads your steps, walking distance and active energy from Apple Health to track your quests and show your progress. Daily totals are saved to your StepQuest account so your history is kept. Health data is never used for advertising and never sold.",
         "NSHealthUpdateUsageDescription": "Stepquest writes workout summaries and step milestones to Apple Health so your quest achievements are reflected in your overall health record. This keeps your Health app up to date with completed expeditions and distance achievements.",
         "NSCameraUsageDescription": "Stepquest uses your camera to photograph your surroundings for Mist Analysis \u2014 an Aetheric reading of the environment.",
         "NSPhotoLibraryUsageDescription": "Stepquest reads images from your library to perform Mist Analysis on captured environments.",
@@ -112,7 +112,7 @@
       [
         "@kingstinct/react-native-healthkit",
         {
-          "NSHealthShareUsageDescription": "Stepquest reads your daily step count and walking + running distance from Apple Health to power your fitness quests, calculate expedition progress, and display real-time activity metrics on the map. This data stays on your device and is never shared with third parties.",
+          "NSHealthShareUsageDescription": "StepQuest reads your steps, walking distance and active energy from Apple Health to track your quests and show your progress. Daily totals are saved to your StepQuest account so your history is kept. Health data is never used for advertising and never sold.",
           "NSHealthUpdateUsageDescription": "Stepquest writes workout summaries and step milestones to Apple Health so your quest achievements are reflected in your overall health record. This keeps your Health app up to date with completed expeditions and distance achievements.",
           "background": true
         }

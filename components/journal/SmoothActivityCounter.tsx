@@ -4,8 +4,8 @@
  * Prevents jarring "jumps" when data syncs
  */
 
-import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, StyleSheet, Text } from 'react-native';
 
 interface SmoothActivityCounterProps {
   value: number;
@@ -20,37 +20,29 @@ export const SmoothActivityCounter: React.FC<SmoothActivityCounterProps> = ({
   formatter = (v) => Math.round(v).toLocaleString(),
   style,
 }) => {
-  const animatedValue = useRef(new Animated.Value(value)).current;
-  const displayValue = useRef(value);
+  // Count up in JS and format each frame. (The old version interpolated the
+  // formatted string, which breaks on thousands separators: "1,905" showed as "1".)
+  const [shown, setShown] = useState(value);
+  const fromRef = useRef(value);
 
   useEffect(() => {
-    // Animate to new value
-    Animated.timing(animatedValue, {
-      toValue: value,
-      duration,
-      useNativeDriver: false, // We need to use the value in JS
-    }).start();
-  }, [value, duration, animatedValue]);
-
-  // Set up listener to update display value
-  useEffect(() => {
-    const listenerId = animatedValue.addListener(({ value: newValue }) => {
-      displayValue.current = newValue;
-    });
-
-    return () => {
-      animatedValue.removeListener(listenerId);
+    const from = fromRef.current;
+    if (from === value) { setShown(value); return; }
+    let raf = 0;
+    const start = Date.now();
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - start) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const v = from + (value - from) * eased;
+      fromRef.current = v;
+      setShown(v);
+      if (t < 1) raf = requestAnimationFrame(tick);
     };
-  }, [animatedValue]);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, duration]);
 
-  return (
-    <Animated.Text style={style}>
-      {animatedValue.interpolate({
-        inputRange: [0, value || 1],
-        outputRange: ['0', formatter(value)],
-      })}
-    </Animated.Text>
-  );
+  return <Text style={style}>{formatter(shown)}</Text>;
 };
 
 /**
@@ -104,12 +96,7 @@ export const EnhancedActivityCounter: React.FC<EnhancedActivityCounterProps> = (
 
   return (
     <>
-      <Animated.Text style={style}>
-        {animatedValue.interpolate({
-          inputRange: [0, value || 1],
-          outputRange: ['0', formatter(value)],
-        })}
-      </Animated.Text>
+      <Text style={style}>{formatter(value)}</Text>
       {showDelta && Math.abs(delta) > 0 && (
         <Animated.Text
           style={[

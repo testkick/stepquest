@@ -1185,7 +1185,7 @@ export default function AccountSettingsScreen() {
               <View style={healthArchiveStyles.privacyNote}>
                 <Ionicons name="lock-closed-outline" size={13} color={Journal.textMuted} />
                 <Text style={healthArchiveStyles.privacyNoteText}>
-                  {'Health data never leaves your device. Stepquest reads from HealthKit only — it never writes or shares your vitality records.'}
+                  {'StepQuest reads steps and distance from Apple Health to track your quests. Daily totals are saved to your account. Health data is never used for advertising and never sold.'}
                 </Text>
               </View>
 

@@ -661,13 +661,6 @@ export default function ExplorerDashboard() {
   const [userMarkerTracksViewChanges, setUserMarkerTracksViewChanges] = useState(true);
   const lastRenderedUserCoordRef = useRef<{ latitude: number; longitude: number } | null>(null);
 
-  useEffect(() => {
-    if (!isMapReady) return;
-    const timer = setTimeout(() => {
-      setUserMarkerTracksViewChanges(false);
-    }, 1000);
-    return () => clearTimeout(timer);
-  }, [isMapReady]);
   const focusObjectiveTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // ========================================================================
@@ -835,6 +828,20 @@ export default function ExplorerDashboard() {
 
   // Location tracking — declared early so retry is available for permission handlers
   const { location, stickyPosition, isLoading, errorMsg: locationError, retry: retryLocation } = useStickyLocation();
+
+  // Start the snapshot window only once the marker can actually render (map ready
+  // AND a real coordinate). Previously the timer started on map-ready alone, so
+  // when GPS arrived later (first launch, permission granted after onboarding)
+  // the marker mounted with tracksViewChanges=false and iOS drew a blank image.
+  const userMarkerCanRender = isMapReady && !!(location || stickyPosition);
+  useEffect(() => {
+    if (!userMarkerCanRender) return;
+    setUserMarkerTracksViewChanges(true);
+    const timer = setTimeout(() => {
+      setUserMarkerTracksViewChanges(false);
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [userMarkerCanRender]);
   const locationRef = useRef(location); // REF mirror – stable for callbacks
   useEffect(() => { locationRef.current = location; }, [location]);
 

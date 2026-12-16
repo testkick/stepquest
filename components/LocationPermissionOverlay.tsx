@@ -542,7 +542,7 @@ export const LocationPermissionOverlay: React.FC<LocationPermissionOverlayProps>
         <View style={styles.privacyNote}>
           <Ionicons name="shield-checkmark-outline" size={14} color={Journal.gold} />
           <Text style={styles.privacyText}>
-            Your location data stays on your device. Always private, never sold.
+            Your location is used to find places and routes near you. Never sold.
           </Text>
         </View>
       </Animated.View>
