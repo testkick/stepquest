@@ -46,7 +46,6 @@ import { HealthAuthPrompt } from '@/components/journal/HealthAuthPrompt';
 import { UnifiedActivityDashboard } from '@/components/journal/UnifiedActivityDashboard';
 import { InteractiveWeeklyChart } from '@/components/journal/InteractiveWeeklyChart';
 import { TrendComparison } from '@/components/journal/TrendComparison';
-import { AITacticalAnalysis } from '@/components/journal/AITacticalAnalysis';
 import { Toast, ToastType } from '@/components/Toast';
 import {
   getWeeklyMissions,
@@ -59,14 +58,11 @@ import {
   getAnonymousMissions,
   getAuthenticatedMissions,
 } from '@/services/cloudLogger';
-import { ReliquarySection } from '@/components/journal/ReliquarySection';
-import { getDiscoveredRelics, DiscoveredRelic } from '@/services/relicService';
 import { usePermissionStatus } from '@/hooks/usePermissionStatus';
 import { ExplorerJournalSection } from '@/components/journal/ExplorerJournalSection';
-import { RegionalBestiary } from '@/components/journal/RegionalBestiary';
-import { MistAnalysisModal } from '@/components/MistAnalysisModal';
 import { getOperativeProfile } from '@/services/dataBackboneService';
 import { AdBanner } from '@/components/AdBanner';
+import { db } from '@/lib/db';
 
 const HEALTH_PROMPT_DISMISSED_KEY = '@health_prompt_dismissed';
 
@@ -163,9 +159,34 @@ export default function JournalScreen() {
   const [toastType, setToastType] = useState<ToastType>('success');
 
   // Reliquary state — discovered relics
-  const [discoveredRelics, setDiscoveredRelics] = useState<DiscoveredRelic[]>([]);
   // Mist Analysis modal
-  const [showMistAnalysis, setShowMistAnalysis] = useState(false);
+  // All-time totals from the daily step history (not just steps taken during quests)
+  const [allTimeActivity, setAllTimeActivity] = useState({ steps: 0, distanceKm: 0 });
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      (async () => {
+        const { data } = await db
+          .from('health_metrics')
+          .select('metric_date, steps, distance_km')
+          .limit(5000);
+        if (!alive || !Array.isArray(data)) return;
+        // One value per day (a user signed in on two phones has two rows per day)
+        const byDay = new Map<string, { steps: number; km: number }>();
+        for (const r of data as { metric_date: string; steps: number | null; distance_km: number | null }[]) {
+          const prev = byDay.get(r.metric_date);
+          const steps = Number(r.steps) || 0;
+          const km = Number(r.distance_km) || 0;
+          if (!prev || steps > prev.steps) byDay.set(r.metric_date, { steps, km });
+        }
+        let steps = 0; let distanceKm = 0;
+        byDay.forEach((v) => { steps += v.steps; distanceKm += v.km; });
+        setAllTimeActivity({ steps, distanceKm });
+      })();
+      return () => { alive = false; };
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- reload totals after sign-in/out
+    }, [isAuthenticated])
+  );
 
   // Animations
   const headerFade = useRef(new Animated.Value(0)).current;
@@ -450,14 +471,6 @@ export default function JournalScreen() {
       }
 
       setFieldReports(mergedReports);
-
-      // Load discovered relics for the Reliquary section
-      try {
-        const relics = await getDiscoveredRelics();
-        setDiscoveredRelics(relics);
-      } catch {
-        // Non-critical — reliquary stays empty
-      }
     } catch (error) {
       console.error('Error loading journal data:', error);
       setStats({
@@ -884,7 +897,7 @@ export default function JournalScreen() {
 
         <View style={styles.headerCenter}>
           <Ionicons name="book" size={22} color={Leather.gold} />
-          <Text style={styles.headerTitle}>FIELD DEVICE</Text>
+          <Text style={styles.headerTitle}>JOURNAL</Text>
         </View>
 
         {isAuthenticated ? (
@@ -925,121 +938,6 @@ export default function JournalScreen() {
         <Animated.View style={{ opacity: contentFade }}>
 
           {/* ============================================================ */}
-          {/* VITALS ARCHIVE — Apple Health badge + privacy ledger         */}
-          {/* Relocated from settings to the top of this screen per spec   */}
-          {/* ============================================================ */}
-          <TouchableOpacity
-            onPress={() => router.push('/account-settings')}
-            activeOpacity={0.85}
-            style={styles.vitalsArchiveCard}
-          >
-            {/* Card glow */}
-            <LinearGradient
-              colors={['rgba(255, 45, 85, 0.06)', 'rgba(200, 168, 78, 0.04)']}
-              style={StyleSheet.absoluteFill}
-            />
-
-            {/* Header row */}
-            <View style={styles.vitalsArchiveHeader}>
-              {/* Apple Health gradient icon */}
-              <LinearGradient
-                colors={['#4CAF50', '#FF9800', '#FF5722']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={styles.vitalsHealthIcon}
-              >
-                <Ionicons name="heart" size={18} color="#FFFFFF" />
-              </LinearGradient>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.vitalsArchiveTitle}>VITALS ARCHIVE</Text>
-                <Text style={styles.vitalsArchiveSubtitle}>
-                  Apple Health · Live Data Pipeline
-                </Text>
-              </View>
-
-              {/* Live indicator */}
-              <View style={styles.vitalsLiveBadge}>
-                <View style={[
-                  styles.vitalsLiveDot,
-                  { backgroundColor: permissionStatus.health ? '#4CD964' : '#FF3B30' },
-                ]} />
-                <Text style={[
-                  styles.vitalsLiveText,
-                  { color: permissionStatus.health ? '#4CD964' : '#FF3B30' },
-                ]}>
-                  {permissionStatus.health ? 'LINKED' : 'REVOKED'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Permission status row */}
-            <View style={styles.vitalsStatusRow}>
-              {/* Health status */}
-              <View style={[
-                styles.vitalsStatusChip,
-                {
-                  borderColor: permissionStatus.health ? 'rgba(255,45,85,0.35)' : 'rgba(255,59,48,0.45)',
-                  backgroundColor: permissionStatus.health ? 'rgba(255,45,85,0.1)' : 'rgba(255,59,48,0.12)',
-                },
-              ]}>
-                <Ionicons
-                  name={permissionStatus.health ? 'heart' : 'heart-dislike'}
-                  size={11}
-                  color={permissionStatus.health ? '#FF2D55' : '#FF3B30'}
-                />
-                <Text style={[styles.vitalsStatusChipText, { color: permissionStatus.health ? '#FF2D55' : '#FF3B30' }]}>
-                  {permissionStatus.health ? 'Health Active' : 'Health Revoked'}
-                </Text>
-              </View>
-
-              {/* Location status */}
-              <View style={[
-                styles.vitalsStatusChip,
-                {
-                  borderColor: permissionStatus.location ? 'rgba(90,200,250,0.35)' : 'rgba(255,59,48,0.45)',
-                  backgroundColor: permissionStatus.location ? 'rgba(90,200,250,0.1)' : 'rgba(255,59,48,0.12)',
-                },
-              ]}>
-                <Ionicons
-                  name={permissionStatus.location ? 'location' : 'location-outline'}
-                  size={11}
-                  color={permissionStatus.location ? '#5AC8FA' : '#FF3B30'}
-                />
-                <Text style={[styles.vitalsStatusChipText, { color: permissionStatus.location ? '#5AC8FA' : '#FF3B30' }]}>
-                  {permissionStatus.location ? 'Location Active' : 'Location Revoked'}
-                </Text>
-              </View>
-
-              {/* Motion status */}
-              <View style={[
-                styles.vitalsStatusChip,
-                {
-                  borderColor: permissionStatus.motion ? 'rgba(76,217,100,0.35)' : 'rgba(200,168,78,0.25)',
-                  backgroundColor: permissionStatus.motion ? 'rgba(76,217,100,0.1)' : 'rgba(200,168,78,0.06)',
-                },
-              ]}>
-                <Ionicons
-                  name="timer-outline"
-                  size={11}
-                  color={permissionStatus.motion ? '#4CD964' : Leather.textMuted}
-                />
-                <Text style={[styles.vitalsStatusChipText, { color: permissionStatus.motion ? '#4CD964' : Leather.textMuted }]}>
-                  {permissionStatus.motion ? 'Motion Active' : 'Motion Off'}
-                </Text>
-              </View>
-            </View>
-
-            {/* Privacy ledger note */}
-            <View style={styles.vitalsPrivacyRow}>
-              <Ionicons name="lock-closed" size={10} color={Leather.textMuted} />
-              <Text style={styles.vitalsPrivacyText}>
-                {'Health data never used for ads • Never sold • Tap to manage →'}
-              </Text>
-            </View>
-          </TouchableOpacity>
-
-          {/* ============================================================ */}
           {/* OPERATIVE IDENTITY CARD */}
           {/* ============================================================ */}
           <View style={styles.identityCard}>
@@ -1072,25 +970,10 @@ export default function JournalScreen() {
                 <Text style={styles.identitySubtitle}>
                   {isAuthenticated
                     ? `${user?.email} \u2022 Ledger Sealed`
-                    : 'Guest mode \u2022 last 5 reports shown'
+                    : 'Guest mode \u2022 last 5 quests shown'
                   }
                 </Text>
               </View>
-            </View>
-
-            {/* Clearance level bar */}
-            <View style={styles.clearanceBar}>
-              <Text style={styles.clearanceLabel}>CLEARANCE LEVEL</Text>
-              <View style={styles.clearanceTrack}>
-                <View style={[
-                  styles.clearanceFill,
-                  { width: isAuthenticated ? '100%' : '40%' },
-                  !isAuthenticated && styles.clearanceFillRestricted,
-                ]} />
-              </View>
-              <Text style={styles.clearanceValue}>
-                {isAuthenticated ? 'FULL ACCESS' : 'LIMITED \u2022 5 REPORTS'}
-              </Text>
             </View>
 
             {/* Guest: sign-up / sign-in right where the limit is shown */}
@@ -1112,7 +995,7 @@ export default function JournalScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={styles.identitySignUpTitle}>Create account or sign in</Text>
                     <Text style={styles.identitySignUpSubtitle}>
-                      Free {'\u2022'} Saves every field report, not just the last 5
+                      Free {'\u2022'} Keeps every quest, not just the last 5
                     </Text>
                   </View>
                   <Ionicons name="arrow-forward" size={18} color="rgba(232, 220, 200, 0.8)" />
@@ -1126,18 +1009,12 @@ export default function JournalScreen() {
           {/* ============================================================ */}
           {isAuthenticated ? (
             <>
-              <View style={styles.syncBanner}>
-                <Ionicons name="checkmark-circle" size={14} color={Leather.success} />
-                <Text style={styles.syncBannerText}>
-                  Ledger sealed • All field data secured to cloud
-                </Text>
-              </View>
 
               {activitySyncReady && effectiveSnapshot ? (
                 <View style={styles.fieldSection}>
                   <View style={styles.sectionHeader}>
                     <View style={styles.sectionHeaderLine} />
-                    <Text style={styles.sectionLabel}>UNIFIED INTELLIGENCE</Text>
+                    <Text style={styles.sectionLabel}>TODAY</Text>
                     <View style={styles.sectionHeaderLine} />
                   </View>
                   <UnifiedActivityDashboard
@@ -1151,7 +1028,7 @@ export default function JournalScreen() {
                 <View style={styles.fieldSection}>
                   <View style={styles.sectionHeader}>
                     <View style={styles.sectionHeaderLine} />
-                    <Text style={styles.sectionLabel}>TODAY&apos;S FIELD REPORT</Text>
+                    <Text style={styles.sectionLabel}>TODAY</Text>
                     <View style={styles.sectionHeaderLine} />
                   </View>
 
@@ -1196,16 +1073,7 @@ export default function JournalScreen() {
                     </View>
                   ) : null}
 
-                  {weeklyHistoryFull.length > 0 ? (
-                    <View style={styles.analysisContainer}>
-                      <AITacticalAnalysis
-                        weeklyMetrics={currentWeekMetrics}
-                        previousWeekMetrics={previousWeekMetrics}
-                      />
-                    </View>
-                  ) : null}
-
-                  {weeklyHistoryFull.length > 0 ? (
+                  {weeklyHistoryFull.length > 0 && weekComparison.previousWeek.totalSteps > 0 ? (
                     <TrendComparison comparison={weekComparison} />
                   ) : null}
 
@@ -1241,7 +1109,7 @@ export default function JournalScreen() {
                   <Text style={styles.anonStatValue}>
                     {anonReportTotals.distance.toFixed(1)}
                   </Text>
-                  <Text style={styles.anonStatLabel}>Km Traversed</Text>
+                  <Text style={styles.anonStatLabel}>Km Walked</Text>
                 </View>
                 <View style={styles.anonStatDivider} />
                 <View style={styles.anonStatItem}>
@@ -1249,7 +1117,7 @@ export default function JournalScreen() {
                   <Text style={styles.anonStatValue}>
                     {anonReportTotals.missions}
                   </Text>
-                  <Text style={styles.anonStatLabel}>Ops Complete</Text>
+                  <Text style={styles.anonStatLabel}>Quests Done</Text>
                 </View>
               </View>
             </View>
@@ -1263,7 +1131,7 @@ export default function JournalScreen() {
               <View style={styles.sectionHeaderLine} />
               <Ionicons name="document-text" size={14} color={Leather.gold} />
               <Text style={styles.sectionLabel}>
-                {isAuthenticated ? 'FIELD REPORTS' : 'RECENT FIELD REPORTS'}
+                {isAuthenticated ? 'QUEST HISTORY' : 'RECENT QUESTS'}
               </Text>
               <Ionicons name="document-text" size={14} color={Leather.gold} />
               <View style={styles.sectionHeaderLine} />
@@ -1273,7 +1141,7 @@ export default function JournalScreen() {
               <View style={styles.reportAccessNote}>
                 <Ionicons name="finger-print" size={14} color={Leather.parchment} />
                 <Text style={styles.reportAccessText}>
-                  Showing last 5 reports
+                  Showing your last 5 quests
                 </Text>
               </View>
             ) : null}
@@ -1282,7 +1150,7 @@ export default function JournalScreen() {
               <View style={styles.reportAccessNote}>
                 <Ionicons name="file-tray-full" size={14} color={Leather.success} />
                 <Text style={[styles.reportAccessText, { color: Leather.success }]}>
-                  {fieldReports.length} total field {fieldReports.length === 1 ? 'report' : 'reports'} on record
+                  {fieldReports.length} {fieldReports.length === 1 ? 'quest' : 'quests'} completed
                 </Text>
               </View>
             ) : null}
@@ -1292,9 +1160,9 @@ export default function JournalScreen() {
                 <View style={styles.emptyIconCircle}>
                   <Ionicons name="document-text-outline" size={36} color={Leather.textMuted} />
                 </View>
-                <Text style={styles.emptyTitle}>No Field Reports Filed</Text>
+                <Text style={styles.emptyTitle}>No quests yet</Text>
                 <Text style={styles.emptyText}>
-                  Complete your first field operation to begin your official dossier.
+                  Finish your first quest and it will show up here.
                 </Text>
               </View>
             ) : (
@@ -1311,27 +1179,13 @@ export default function JournalScreen() {
                   >
                     <Ionicons name="file-tray-full" size={16} color={Leather.gold} />
                     <Text style={styles.viewAllText}>
-                      View Full Archive ({fieldReports.length} reports)
+                      View all ({fieldReports.length} quests)
                     </Text>
                     <Ionicons name="arrow-forward" size={16} color={Leather.gold} />
                   </TouchableOpacity>
                 ) : null}
               </>
             )}
-          </View>
-
-          {/* ============================================================ */}
-          {/* THE RELIQUARY — Discovered Digital Relics */}
-          {/* ============================================================ */}
-          <View style={styles.fieldSection}>
-            <ReliquarySection relics={discoveredRelics} />
-          </View>
-
-          {/* ============================================================ */}
-          {/* REGIONAL BESTIARY — Shadow Entities & Solar Anomalies */}
-          {/* ============================================================ */}
-          <View style={styles.fieldSection}>
-            <RegionalBestiary />
           </View>
 
           {/* ============================================================ */}
@@ -1347,64 +1201,12 @@ export default function JournalScreen() {
           </View>
 
           {/* ============================================================ */}
-          {/* MIST ANALYSIS — Aetheric Spectroscope */}
-          {/* ============================================================ */}
-          <View style={[styles.fieldSection, { paddingHorizontal: 16, paddingBottom: 4 }]}>
-            <TouchableOpacity
-              style={mistStyles.mistBtn}
-              onPress={() => setShowMistAnalysis(true)}
-              activeOpacity={0.85}
-            >
-              <LinearGradient
-                colors={['rgba(27,38,49,0.9)', 'rgba(44,62,80,0.9)']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={mistStyles.mistBtnGradient}
-              >
-                <View style={mistStyles.mistBtnIcon}>
-                  <Ionicons name="eye" size={20} color="#2ECC71" />
-                </View>
-                <View style={mistStyles.mistBtnText}>
-                  <Text style={mistStyles.mistBtnTitle}>MIST ANALYSIS</Text>
-                  <Text style={mistStyles.mistBtnSub}>Photograph environment for Aetheric reading</Text>
-                </View>
-                <Ionicons name="chevron-forward" size={16} color="rgba(212,172,13,0.6)" />
-              </LinearGradient>
-            </TouchableOpacity>
-          </View>
-
-          <MistAnalysisModal
-            visible={showMistAnalysis}
-            onClose={() => setShowMistAnalysis(false)}
-          />
-
-          {/* ============================================================ */}
-          {/* SEAL THE LEDGER CTA (Anonymous only) */}
-          {/* ============================================================ */}
-          {!isAuthenticated ? (
-            <Animated.View style={[styles.sealCTAContainer, { transform: [{ scale: sealPulse }] }]}>
-              <TouchableOpacity
-                style={styles.sealCTA}
-                onPress={handleSealLedger}
-                activeOpacity={0.85}
-              >
-                <LinearGradient
-                  colors={[Leather.waxRedLight, Leather.waxRed, '#5C1800']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.sealCTAGradient}
-                ><View style={styles.sealCTAIcon}><Ionicons name="lock-closed" size={24} color="#E8DCC8" /></View><View style={styles.sealCTATextContainer}><Text style={styles.sealCTATitle}>Seal the Ledger</Text><Text style={styles.sealCTASubtitle}>Unlock full archive &bull; Secure all field data</Text></View><Ionicons name="arrow-forward" size={22} color="rgba(232, 220, 200, 0.7)" /></LinearGradient>
-              </TouchableOpacity>
-            </Animated.View>
-          ) : null}
-
-          {/* ============================================================ */}
           {/* LIFETIME FIELD STATS (Both auth states) */}
           {/* ============================================================ */}
           <View style={styles.lifetimeCard}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionHeaderLine} />
-              <Text style={styles.sectionLabel}>LIFETIME FIELD RECORD</Text>
+              <Text style={styles.sectionLabel}>ALL TIME</Text>
               <View style={styles.sectionHeaderLine} />
             </View>
 
@@ -1412,12 +1214,10 @@ export default function JournalScreen() {
               <View style={styles.lifetimeStat}>
                 <Ionicons name="footsteps" size={26} color={Leather.gold} />
                 <Text style={styles.lifetimeValue}>
-                  {isAuthenticated
-                    ? (stats?.totalSteps || 0).toLocaleString()
-                    : anonReportTotals.steps > 0
-                      ? anonReportTotals.steps.toLocaleString()
-                      : '\u2014'
-                  }
+                  {Math.max(
+                    allTimeActivity.steps,
+                    isAuthenticated ? (stats?.totalSteps || 0) : anonReportTotals.steps,
+                  ).toLocaleString()}
                 </Text>
                 <Text style={styles.lifetimeLabel}>Total Steps</Text>
               </View>
@@ -1432,26 +1232,24 @@ export default function JournalScreen() {
                       : '\u2014'
                   }
                 </Text>
-                <Text style={styles.lifetimeLabel}>Ops Complete</Text>
+                <Text style={styles.lifetimeLabel}>Quests Done</Text>
               </View>
               <View style={styles.lifetimeDivider} />
               <View style={styles.lifetimeStat}>
                 <Ionicons name="navigate" size={26} color={Leather.gold} />
                 <Text style={styles.lifetimeValue}>
-                  {isAuthenticated
-                    ? (stats?.totalDistanceKm || 0).toFixed(1)
-                    : anonReportTotals.distance > 0
-                      ? anonReportTotals.distance.toFixed(1)
-                      : '\u2014'
-                  }
+                  {Math.max(
+                    allTimeActivity.distanceKm,
+                    isAuthenticated ? (stats?.totalDistanceKm || 0) : anonReportTotals.distance,
+                  ).toFixed(1)}
                 </Text>
-                <Text style={styles.lifetimeLabel}>Km Traveled</Text>
+                <Text style={styles.lifetimeLabel}>Km Walked</Text>
               </View>
             </View>
 
             {!isAuthenticated ? (
               <Text style={styles.lifetimeNote}>
-                Authorize your ledger to unlock full lifetime records
+                Create a free account to keep your full history
               </Text>
             ) : null}
           </View>

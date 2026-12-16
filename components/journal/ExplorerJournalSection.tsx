@@ -36,9 +36,7 @@ import {
   JournalEntry,
   CreateJournalEntryInput,
   getMyJournalEntries,
-  getDiscoveryStream,
   createJournalEntry,
-  publishEntry,
   addEncouragementSeal,
   removeEncouragementSeal,
   deleteJournalEntry,
@@ -242,7 +240,6 @@ function ComposeModal({
   const [title, setTitle] = useState(initialTitle ?? '');
   const [body, setBody] = useState(initialBody ?? '');
   const [location, setLocation] = useState(prefillContext?.location ?? '');
-  const [isPublished, setIsPublished] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -295,7 +292,7 @@ function ComposeModal({
         step_count: prefillContext?.steps,
         weather_condition: prefillContext?.weather,
         time_of_day: getCurrentTimeOfDay(),
-        is_published: isPublished,
+        is_published: false,
         ai_generated: body === initialBody,
         milestone_type: prefillContext?.milestoneType,
       };
@@ -384,33 +381,6 @@ function ComposeModal({
               maxLength={60}
             />
 
-            {/* Publish toggle */}
-            <TouchableOpacity
-              style={compStyles.publishRow}
-              onPress={() => {
-                setIsPublished(!isPublished);
-                Haptics.selectionAsync();
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={[compStyles.toggle, isPublished && compStyles.toggleActive]}>
-                <Ionicons
-                  name={isPublished ? 'globe' : 'globe-outline'}
-                  size={14}
-                  color={isPublished ? C.oxford : C.textSecondary}
-                />
-              </View>
-              <View>
-                <Text style={compStyles.publishLabel}>
-                  {isPublished ? 'Will appear in Discovery Stream' : 'Private entry'}
-                </Text>
-                <Text style={compStyles.publishSub}>
-                  {isPublished
-                    ? 'Other explorers can see and seal this entry'
-                    : 'Only visible to you'}
-                </Text>
-              </View>
-            </TouchableOpacity>
           </ScrollView>
 
           {/* Save button */}
@@ -497,7 +467,7 @@ export function ExplorerJournalSection({
   userId,
   prefillContext,
 }: ExplorerJournalSectionProps) {
-  const [activeTab, setActiveTab] = useState<TabId>('mine');
+  const activeTab = 'mine' as TabId;
   const [myEntries, setMyEntries] = useState<JournalEntry[]>([]);
   const [streamEntries, setStreamEntries] = useState<JournalEntry[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -518,13 +488,10 @@ export function ExplorerJournalSection({
     else setIsLoading(true);
 
     try {
-      const [mine, stream] = await Promise.all([
-        getMyJournalEntries(20),
-        getDiscoveryStream(30),
-      ]);
+      // Discovery Stream (public entries) removed: entries are private only.
+      const mine = await getMyJournalEntries(20);
       if (isMounted.current) {
         setMyEntries(mine);
-        setStreamEntries(stream);
       }
     } catch (err) {
       console.warn('[ExplorerJournal] Failed to load data:', err);
@@ -564,13 +531,6 @@ export function ExplorerJournalSection({
     await addEncouragementSeal(entryId, sealType);
   }, []);
 
-  const handlePublish = useCallback(async (entry: JournalEntry) => {
-    const ok = await publishEntry(entry.id);
-    if (ok) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      setMyEntries((prev) => prev.map((e) => e.id === entry.id ? { ...e, is_published: true } : e));
-    }
-  }, []);
 
   const handleDelete = useCallback((entry: JournalEntry) => {
     Alert.alert('Delete Entry', 'Remove this journal entry permanently?', [
@@ -611,33 +571,6 @@ export function ExplorerJournalSection({
         </TouchableOpacity>
       </View>
 
-      {/* Tab bar */}
-      <View style={styles.tabBar}>
-        {([
-          { id: 'mine', label: 'MY ENTRIES', icon: 'person-outline' },
-          { id: 'stream', label: 'DISCOVERY STREAM', icon: 'earth-outline' },
-        ] as const).map((tab) => (
-          <TouchableOpacity
-            key={tab.id}
-            style={[styles.tab, activeTab === tab.id && styles.tabActive]}
-            onPress={() => {
-              setActiveTab(tab.id);
-              Haptics.selectionAsync();
-            }}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name={tab.icon}
-              size={12}
-              color={activeTab === tab.id ? C.aethericGreen : C.textSecondary}
-            />
-            <Text style={[styles.tabText, activeTab === tab.id && styles.tabTextActive]}>
-              {tab.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
       {/* Content */}
       {isLoading ? (
         <View style={styles.loadingBox}>
@@ -673,7 +606,7 @@ export function ExplorerJournalSection({
               entry={entry}
               isOwn={isOwn}
               onEncourage={handleEncourage}
-              onPublish={isOwn ? handlePublish : undefined}
+              onPublish={undefined}
               onDelete={isOwn ? handleDelete : undefined}
             />
           ))}

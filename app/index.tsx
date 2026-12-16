@@ -853,8 +853,10 @@ export default function ExplorerDashboard() {
     pendingRelic,
     dismissPendingRelic,
   } = useRelicDiscovery(
-    location?.latitude ?? null,
-    location?.longitude ?? null
+    // Relics retired (journal Reliquary removed in 1.0.1): pass no coordinates so
+    // the hook never scans or shows the discovery modal.
+    null,
+    null
   );
 
   // ========================================================================
