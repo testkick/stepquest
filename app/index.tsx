@@ -25,7 +25,7 @@ import { HorizontalQuestCarousel, CAROUSEL_OVERLAY_BASE_HEIGHT } from '@/compone
 import { PremiumDestinationMarker } from '@/components/PremiumDestinationMarker';
 import { PremiumUserMarker } from '@/components/PremiumUserMarker';
 // SILENT LEDGER: OperativeProfileSetup deferred to Ledger Authorization flow
-import { LocationPermissionOverlay } from '@/components/LocationPermissionOverlay';
+import { LocationOffBanner, MapCenterPin } from '@/components/LocationOffBanner';
 import { UnfinishedReconOverlay } from '@/components/UnfinishedReconOverlay';
 import { useDataBackbone } from '@/hooks/useDataBackbone';
 import { logQuestSegment, completeQuestLog, sendHeartbeat, interruptQuestLog } from '@/services/dataBackboneService';
@@ -992,14 +992,17 @@ export default function ExplorerDashboard() {
         // Never asked yet (e.g. reinstall while still signed in): go to the
         // permissions screen so iOS can actually show its prompt. Only show the
         // "Open Settings" overlay when location was really denied.
+        // Location off = "explore by map" mode (banner + centre pin), never a
+        // blocking screen (App Store 5.1.5). Exception: a reinstall while still
+        // signed in, where nothing has been asked yet -> permissions screen.
+        setShowLocationDeniedOverlay(true);
         if (!guardHasFiredRef.current) {
           guardHasFiredRef.current = true;
           ExpoLocation.getForegroundPermissionsAsync()
             .then((p) => {
-              if (p.status === 'undetermined') router.replace('/permissions');
-              else setShowLocationDeniedOverlay(true);
+              if (p.status === 'undetermined' && !motionOk) router.replace('/permissions');
             })
-            .catch(() => setShowLocationDeniedOverlay(true));
+            .catch(() => {});
         }
       } else {
         // Location is fine; health/motion may be missing but that's non-blocking.
@@ -2792,9 +2795,6 @@ export default function ExplorerDashboard() {
       return;
     }
 
-    // GUARD: Don't clear on transient location null — keep existing route
-    if (!location) return;
-
     locationGuardrail.updateDestination({
       latitude: activeMission.goalCoordinate.latitude,
       longitude: activeMission.goalCoordinate.longitude,
@@ -2820,7 +2820,8 @@ export default function ExplorerDashboard() {
         zIndex: premiumStyle.primary.zIndex,
       });
     } else {
-      // Straight line to goal — update when location changes
+      // Straight line to goal needs a live location; keep any existing route otherwise
+      if (!location) return;
       const straightLine = [
         { latitude: location.latitude, longitude: location.longitude },
         {
@@ -2910,8 +2911,17 @@ export default function ExplorerDashboard() {
 
     let locationToFreeze: { latitude: number; longitude: number; accuracy: number | null } | null = null;
 
+    // Location off: quests start from wherever the user has moved the map
+    if (showLocationDeniedOverlay && lastValidRegionRef.current && sanityIsValidStrict(lastValidRegionRef.current)) {
+      locationToFreeze = {
+        latitude: lastValidRegionRef.current.latitude,
+        longitude: lastValidRegionRef.current.longitude,
+        accuracy: null,
+      };
+    }
+
     // Strategy 1: stickyMarkerCoordinateRef (most stable - already validated)
-    if (stickyMarkerCoordinateRef.current && sanityIsValidStrict(stickyMarkerCoordinateRef.current)) {
+    if (!locationToFreeze && stickyMarkerCoordinateRef.current && sanityIsValidStrict(stickyMarkerCoordinateRef.current)) {
       locationToFreeze = { ...stickyMarkerCoordinateRef.current };
     }
 
@@ -3003,7 +3013,7 @@ export default function ExplorerDashboard() {
 
     }, BLANKING_WINDOW_MS);
 
-  }, [scanForMissions, location]);
+  }, [scanForMissions, location, showLocationDeniedOverlay]);
 
   // STABILITY FIX v6: handleSelectMission now uses refs for volatile deps
   // (location, steps). This prevents callback identity changes on every GPS
@@ -4207,7 +4217,7 @@ export default function ExplorerDashboard() {
   })();
 
   // Determine if scan button should be disabled
-  const isScanButtonDisabled = !hasHighConfidenceGPS;
+  const isScanButtonDisabled = !hasHighConfidenceGPS && !showLocationDeniedOverlay;
 
   return (
     <Pressable style={{ flex: 1 }} onPress={handleScreenPress}>
@@ -4478,6 +4488,8 @@ export default function ExplorerDashboard() {
           {(() => {
             // Gate 1: Map must be ready
             if (!isMapReady) return null;
+            // Location off: no "you are here" marker (the centre pin is shown instead)
+            if (showLocationDeniedOverlay) return null;
 
             // ========================================================================
             // COORDINATE RESOLUTION: Priority fallback chain
@@ -5102,10 +5114,12 @@ export default function ExplorerDashboard() {
       />
 
       {/* Location Permission Denied Overlay — Premium Journal overlay for revoked location */}
-      <LocationPermissionOverlay
-        visible={showLocationDeniedOverlay}
-        onPermissionGranted={handleLocationPermissionRestored}
-      />
+      {showLocationDeniedOverlay && !isActive && !isSelecting && !isCompleted ? (
+        <>
+          <MapCenterPin />
+          <LocationOffBanner onGranted={handleLocationPermissionRestored} />
+        </>
+      ) : null}
 
       {/* 🌦️ WEATHER OVERLAY — Subtle atmospheric effects reflecting real weather */}
       {weatherState && !isWeb && hasMapFadedInState ? (
